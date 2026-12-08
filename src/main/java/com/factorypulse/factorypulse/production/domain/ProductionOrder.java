@@ -1,12 +1,14 @@
 package com.factorypulse.factorypulse.production.domain;
 
+import com.factorypulse.factorypulse.shared.domain.ProductId;
+
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.Objects;
 
 public record ProductionOrder(
         ProductionOrderId id,
-        String productId,
+        ProductId productId,
         int quantity,
         LocalDate plannedStartDate,
         Priority priority,
@@ -16,12 +18,7 @@ public record ProductionOrder(
 ){
     public ProductionOrder {
         Objects.requireNonNull(id, "productionOrderId cannot be null");
-
-        if (productId == null || productId.isBlank()){
-            throw new IllegalArgumentException("ProductId must not be null or blank");
-        }
-
-        productId = productId.strip();
+        Objects.requireNonNull(productId, "productId must not be null");
 
         if (quantity <= 0){
             throw new IllegalArgumentException("Quantity must be positive");

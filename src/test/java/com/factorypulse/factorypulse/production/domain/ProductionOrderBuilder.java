@@ -1,12 +1,14 @@
 package com.factorypulse.factorypulse.production.domain;
 
+import com.factorypulse.factorypulse.shared.domain.ProductId;
+
 import java.time.Instant;
 import java.time.LocalDate;
 
 final class ProductionOrderBuilder {
 
     private ProductionOrderId id = new ProductionOrderId("PO-1042");
-    private String productId = "ENGINE-X100";
+    private ProductId productId = new ProductId("ENGINE-X100");
     private int quantity = 5;
     private LocalDate plannedStartDate = LocalDate.of(2027, 1, 15);
     private Priority priority = Priority.NORMAL;
@@ -20,7 +22,7 @@ final class ProductionOrderBuilder {
         return this;
     }
 
-    public ProductionOrderBuilder productId(String productId){
+    public ProductionOrderBuilder productId(ProductId productId){
         this.productId = productId;
         return this;
     }

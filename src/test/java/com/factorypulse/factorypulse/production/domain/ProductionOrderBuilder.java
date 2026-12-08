@@ -37,6 +37,25 @@ final class ProductionOrderBuilder {
         return this;
     }
 
+    public ProductionOrderBuilder plannedStartDate(LocalDate plannedStartDate) {
+        this.plannedStartDate = plannedStartDate;
+        return this;
+    }
+
+    public ProductionOrderBuilder priority(Priority priority) {
+        this.priority = priority;
+        return this;
+    }
+
+    public ProductionOrderBuilder status(ProductionOrderStatus status) {
+        this.status = status;
+        return this;
+    }
+
+    public ProductionOrderBuilder sourceUpdatedAt(Instant sourceUpdatedAt) {
+        this.sourceUpdatedAt = sourceUpdatedAt;
+        return this;
+    }
 
     public ProductionOrder build() {
         return new ProductionOrder(

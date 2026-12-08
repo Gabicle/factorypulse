@@ -55,4 +55,40 @@ class ProductionOrderTest {
                         .build()
         );
     }
+
+    @Test
+    void shouldRejectNullPlannedStartDate() {
+        assertThrows(NullPointerException.class, () ->
+                new ProductionOrderBuilder()
+                        .plannedStartDate(null)
+                        .build()
+        );
+    }
+
+    @Test
+    void shouldRejectNullPriority() {
+        assertThrows(NullPointerException.class, () ->
+                new ProductionOrderBuilder()
+                        .priority(null)
+                        .build()
+        );
+    }
+
+    @Test
+    void shouldRejectNullStatus() {
+        assertThrows(NullPointerException.class, () ->
+                new ProductionOrderBuilder()
+                        .status(null)
+                        .build()
+        );
+    }
+
+    @Test
+    void shouldRejectNullSourceUpdatedAt() {
+        assertThrows(NullPointerException.class, () ->
+                new ProductionOrderBuilder()
+                        .sourceUpdatedAt(null)
+                        .build()
+        );
+    }
 }

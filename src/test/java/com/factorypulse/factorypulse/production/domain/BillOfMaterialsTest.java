@@ -7,6 +7,9 @@ import org.junit.jupiter.api.Test;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -94,6 +97,65 @@ class BillOfMaterialsTest {
 
         assertThrows(UnsupportedOperationException.class, () ->
                 bom.lines().add(TURBINE_BLADES)
+        );
+    }
+
+    @Test
+    void shouldCalculateMaterialRequirements() {
+        var bom = new BillOfMaterials(
+                PRODUCT_ID,
+                List.of(BEARINGS, TURBINE_BLADES)
+        );
+
+        var requirements = bom.materialRequirements(5);
+
+        assertEquals(
+                Map.of(
+                        new ComponentId("BR-208"), 50L,
+                        new ComponentId("TB-104"), 100L
+                ),
+                requirements
+        );
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {-1, 0})
+    void shouldRejectNonPositiveProductionQuantity(int quantity) {
+        var bom = new BillOfMaterials(
+                PRODUCT_ID,
+                List.of(BEARINGS)
+        );
+
+        assertThrows(IllegalArgumentException.class, () ->
+                bom.materialRequirements(quantity)
+        );
+    }
+
+    @Test
+    void shouldReturnUnmodifiableMaterialRequirements() {
+        var bom = new BillOfMaterials(
+                PRODUCT_ID,
+                List.of(BEARINGS)
+        );
+
+        var requirements = bom.materialRequirements(5);
+
+        assertThrows(UnsupportedOperationException.class, () ->
+                requirements.put(new ComponentId("VL-302"), 20L)
+        );
+    }
+
+    @Test
+    void shouldHandleLargeMaterialRequirements() {
+        var line = new BomLine(
+                new ComponentId("BR-208"), 50_000
+        );
+
+        var bom = new BillOfMaterials(PRODUCT_ID, List.of(line));
+
+        assertEquals(
+                Map.of(new ComponentId("BR-208"), 2_500_000_000L),
+                bom.materialRequirements(50_000)
         );
     }
 }

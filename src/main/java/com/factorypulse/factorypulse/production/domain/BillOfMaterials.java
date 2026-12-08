@@ -3,10 +3,7 @@ package com.factorypulse.factorypulse.production.domain;
 import com.factorypulse.factorypulse.shared.domain.ComponentId;
 import com.factorypulse.factorypulse.shared.domain.ProductId;
 
-import java.util.HashSet;
-import java.util.List;
-import java.util.Objects;
-import java.util.Set;
+import java.util.*;
 
 public record BillOfMaterials(
         ProductId productId,
@@ -33,5 +30,26 @@ public record BillOfMaterials(
                 );
             }
         }
+    }
+
+    public Map<ComponentId, Long> materialRequirements(
+            int productionQuantity
+    ) {
+        if (productionQuantity <= 0) {
+            throw new IllegalArgumentException(
+                    "Production quantity must be positive"
+            );
+        }
+
+        Map<ComponentId, Long> requirements = new HashMap<>();
+
+        for (BomLine line : lines) {
+            requirements.put(
+                    line.componentId(),
+                    line.requiredQuantity(productionQuantity)
+            );
+        }
+
+        return Map.copyOf(requirements);
     }
 }

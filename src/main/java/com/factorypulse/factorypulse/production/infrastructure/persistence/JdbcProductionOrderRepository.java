@@ -1,6 +1,7 @@
 package com.factorypulse.factorypulse.production.infrastructure.persistence;
 
 import com.factorypulse.factorypulse.production.application.port.ProductionOrderRepository;
+import com.factorypulse.factorypulse.production.application.port.ProductionOrderWriteOutcome;
 import com.factorypulse.factorypulse.production.domain.ProductionOrder;
 import com.factorypulse.factorypulse.production.domain.ProductionOrderId;
 import com.factorypulse.factorypulse.production.domain.ProductionOrderStatus;
@@ -9,6 +10,7 @@ import com.factorypulse.factorypulse.shared.domain.ProductId;
 
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
@@ -58,7 +60,37 @@ public class JdbcProductionOrderRepository
     }
 
     @Override
-    public boolean upsertIfNewer(ProductionOrder order) {
+    @Transactional
+    public ProductionOrderWriteOutcome applySnapshot(ProductionOrder order) {
+        Objects.requireNonNull(order, "order must not be null");
+
+        if (order.sourceUpdatedAt().getNano() % 1_000 != 0) {
+            throw new IllegalArgumentException(
+                    "Source timestamp must have microsecond precision or less"
+            );
+        }
+
+        if (upsertIfNewer(order)) {
+            return ProductionOrderWriteOutcome.APPLIED;
+        }
+
+        var existing = findById(order.id())
+                .orElseThrow(() -> new IllegalStateException(
+                        "Production order missing after rejected upsert"
+                ));
+
+        if (existing.sourceVersion() > order.sourceVersion()) {
+            return ProductionOrderWriteOutcome.STALE;
+        }
+
+        if (existing.equals(order)) {
+            return ProductionOrderWriteOutcome.DUPLICATE;
+        }
+
+        return ProductionOrderWriteOutcome.CONFLICT;
+    }
+
+    private boolean upsertIfNewer(ProductionOrder order) {
         Objects.requireNonNull(order, "order must not be null");
 
         int affectedRows = jdbcClient.sql("""

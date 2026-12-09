@@ -16,6 +16,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Instant;
 import java.time.LocalDate;
 
+import static com.factorypulse.factorypulse.production.application.port.ProductionOrderWriteOutcome.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 @SpringBootTest
@@ -34,27 +35,27 @@ class JdbcProductionOrderRepositoryTest {
     void shouldFindExistingProductionOrder() {
 
         jdbcClient.sql("""
-                INSERT INTO production_orders (
-                    id,
-                    product_id,
-                    quantity,
-                    planned_start_date,
-                    priority,
-                    status,
-                    source_version,
-                    source_updated_at
-                )
-                VALUES (
-                    'PO-1042',
-                    'ENGINE-X100',
-                    5,
-                    DATE '2027-01-15',
-                    'HIGH',
-                    'PLANNED',
-                    1,
-                    TIMESTAMPTZ '2026-12-08 12:00:00+02:00'
-                )
-                """)
+                        INSERT INTO production_orders (
+                            id,
+                            product_id,
+                            quantity,
+                            planned_start_date,
+                            priority,
+                            status,
+                            source_version,
+                            source_updated_at
+                        )
+                        VALUES (
+                            'PO-1042',
+                            'ENGINE-X100',
+                            5,
+                            DATE '2027-01-15',
+                            'HIGH',
+                            'PLANNED',
+                            1,
+                            TIMESTAMPTZ '2026-12-08 12:00:00+02:00'
+                        )
+                        """)
                 .update();
 
         var expected = new ProductionOrder(
@@ -91,11 +92,12 @@ class JdbcProductionOrderRepositoryTest {
         );
     }
 
+
     @Test
     void shouldInsertNewProductionOrder() {
         var order = snapshot(1L, 10);
 
-        assertTrue(repository.upsertIfNewer(order));
+        assertEquals(APPLIED, repository.applySnapshot(order));
 
         assertEquals(
                 order,
@@ -108,8 +110,8 @@ class JdbcProductionOrderRepositoryTest {
         var original = snapshot(1L, 10);
         var updated = snapshot(2L, 20);
 
-        assertTrue(repository.upsertIfNewer(original));
-        assertTrue(repository.upsertIfNewer(updated));
+        assertEquals(APPLIED, repository.applySnapshot(original));
+        assertEquals(APPLIED, repository.applySnapshot(updated));
 
         assertEquals(
                 updated,
@@ -117,10 +119,10 @@ class JdbcProductionOrderRepositoryTest {
         );
 
         long count = jdbcClient.sql("""
-            SELECT COUNT(*)
-            FROM production_orders
-            WHERE id = :id
-            """)
+                        SELECT COUNT(*)
+                        FROM production_orders
+                        WHERE id = :id
+                        """)
                 .param("id", original.id().value())
                 .query(Long.class)
                 .single();
@@ -133,8 +135,8 @@ class JdbcProductionOrderRepositoryTest {
         var newer = snapshot(2L, 20);
         var older = snapshot(1L, 10);
 
-        assertTrue(repository.upsertIfNewer(newer));
-        assertFalse(repository.upsertIfNewer(older));
+        assertEquals(APPLIED, repository.applySnapshot(newer));
+        assertEquals(STALE, repository.applySnapshot(older));
 
         assertEquals(
                 newer,
@@ -143,11 +145,11 @@ class JdbcProductionOrderRepositoryTest {
     }
 
     @Test
-    void shouldRejectIdenticalSnapshot() {
+    void shouldDetectDuplicateSnapshot() {
         var order = snapshot(1L, 10);
 
-        assertTrue(repository.upsertIfNewer(order));
-        assertFalse(repository.upsertIfNewer(order));
+        assertEquals(APPLIED, repository.applySnapshot(order));
+        assertEquals(DUPLICATE, repository.applySnapshot(order));
 
         assertEquals(
                 order,
@@ -156,12 +158,12 @@ class JdbcProductionOrderRepositoryTest {
     }
 
     @Test
-    void shouldRejectSameVersionWithDifferentPayload() {
+    void shouldDetectConflictingSnapshot() {
         var original = snapshot(1L, 10);
         var conflicting = snapshot(1L, 50);
 
-        assertTrue(repository.upsertIfNewer(original));
-        assertFalse(repository.upsertIfNewer(conflicting));
+        assertEquals(APPLIED, repository.applySnapshot(original));
+        assertEquals(CONFLICT, repository.applySnapshot(conflicting));
 
         assertEquals(
                 original,
@@ -172,12 +174,59 @@ class JdbcProductionOrderRepositoryTest {
     @Test
     void shouldRejectNullOrder() {
         assertThrows(NullPointerException.class, () ->
-                repository.upsertIfNewer(null)
+                repository.applySnapshot(null)
         );
     }
 
 
+    @Test
+    void shouldPreserveMicrosecondTimestampPrecision() {
+        var order = snapshot(
+                1L,
+                10,
+                Instant.parse("2026-12-08T10:00:00.123456Z")
+        );
+
+        assertEquals(APPLIED, repository.applySnapshot(order));
+
+        assertEquals(
+                order,
+                repository.findById(order.id()).orElseThrow()
+        );
+
+        assertEquals(DUPLICATE, repository.applySnapshot(order));
+    }
+
+    @Test
+    void shouldRejectUnsupportedTimestampPrecision() {
+        var order = snapshot(
+                1L,
+                10,
+                Instant.parse("2026-12-08T10:00:00.123456789Z")
+        );
+
+        assertThrows(IllegalArgumentException.class, () ->
+                repository.applySnapshot(order)
+        );
+
+        assertTrue(repository.findById(order.id()).isEmpty());
+    }
+
+
     private ProductionOrder snapshot(long version, int quantity) {
+        return snapshot(
+                version,
+                quantity,
+                Instant.parse("2026-12-08T10:00:00Z")
+                        .plusSeconds(version)
+        );
+    }
+
+    private ProductionOrder snapshot(
+            long version,
+            int quantity,
+            Instant sourceUpdatedAt
+    ) {
         return new ProductionOrder(
                 new ProductionOrderId("PO-1042"),
                 new ProductId("ENGINE-X100"),
@@ -186,8 +235,7 @@ class JdbcProductionOrderRepositoryTest {
                 Priority.NORMAL,
                 ProductionOrderStatus.PLANNED,
                 version,
-                Instant.parse("2026-12-08T10:00:00Z")
-                        .plusSeconds(version)
+                sourceUpdatedAt
         );
     }
 }

@@ -9,5 +9,6 @@ public interface ProductionOrderRepository {
 
     Optional<ProductionOrder> findById(ProductionOrderId id);
 
-    boolean upsertIfNewer(ProductionOrder order);
+    ProductionOrderWriteOutcome applySnapshot(ProductionOrder order);
+
 }

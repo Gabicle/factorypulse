@@ -8,4 +8,6 @@ import java.util.Optional;
 public interface ProductionOrderRepository {
 
     Optional<ProductionOrder> findById(ProductionOrderId id);
+
+    boolean upsertIfNewer(ProductionOrder order);
 }

@@ -90,4 +90,104 @@ class JdbcProductionOrderRepositoryTest {
                 repository.findById(null)
         );
     }
+
+    @Test
+    void shouldInsertNewProductionOrder() {
+        var order = snapshot(1L, 10);
+
+        assertTrue(repository.upsertIfNewer(order));
+
+        assertEquals(
+                order,
+                repository.findById(order.id()).orElseThrow()
+        );
+    }
+
+    @Test
+    void shouldUpdateWhenIncomingVersionIsNewer() {
+        var original = snapshot(1L, 10);
+        var updated = snapshot(2L, 20);
+
+        assertTrue(repository.upsertIfNewer(original));
+        assertTrue(repository.upsertIfNewer(updated));
+
+        assertEquals(
+                updated,
+                repository.findById(original.id()).orElseThrow()
+        );
+
+        long count = jdbcClient.sql("""
+            SELECT COUNT(*)
+            FROM production_orders
+            WHERE id = :id
+            """)
+                .param("id", original.id().value())
+                .query(Long.class)
+                .single();
+
+        assertEquals(1L, count);
+    }
+
+    @Test
+    void shouldRejectStaleVersion() {
+        var newer = snapshot(2L, 20);
+        var older = snapshot(1L, 10);
+
+        assertTrue(repository.upsertIfNewer(newer));
+        assertFalse(repository.upsertIfNewer(older));
+
+        assertEquals(
+                newer,
+                repository.findById(newer.id()).orElseThrow()
+        );
+    }
+
+    @Test
+    void shouldRejectIdenticalSnapshot() {
+        var order = snapshot(1L, 10);
+
+        assertTrue(repository.upsertIfNewer(order));
+        assertFalse(repository.upsertIfNewer(order));
+
+        assertEquals(
+                order,
+                repository.findById(order.id()).orElseThrow()
+        );
+    }
+
+    @Test
+    void shouldRejectSameVersionWithDifferentPayload() {
+        var original = snapshot(1L, 10);
+        var conflicting = snapshot(1L, 50);
+
+        assertTrue(repository.upsertIfNewer(original));
+        assertFalse(repository.upsertIfNewer(conflicting));
+
+        assertEquals(
+                original,
+                repository.findById(original.id()).orElseThrow()
+        );
+    }
+
+    @Test
+    void shouldRejectNullOrder() {
+        assertThrows(NullPointerException.class, () ->
+                repository.upsertIfNewer(null)
+        );
+    }
+
+
+    private ProductionOrder snapshot(long version, int quantity) {
+        return new ProductionOrder(
+                new ProductionOrderId("PO-1042"),
+                new ProductId("ENGINE-X100"),
+                quantity,
+                LocalDate.of(2027, 1, 15),
+                Priority.NORMAL,
+                ProductionOrderStatus.PLANNED,
+                version,
+                Instant.parse("2026-12-08T10:00:00Z")
+                        .plusSeconds(version)
+        );
+    }
 }

@@ -12,6 +12,7 @@ import org.springframework.stereotype.Repository;
 
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import java.util.Objects;
 import java.util.Optional;
 
@@ -54,5 +55,56 @@ public class JdbcProductionOrderRepository
                                 .toInstant()
                 ))
                 .optional();
+    }
+
+    @Override
+    public boolean upsertIfNewer(ProductionOrder order) {
+        Objects.requireNonNull(order, "order must not be null");
+
+        int affectedRows = jdbcClient.sql("""
+            INSERT INTO production_orders (
+                id,
+                product_id,
+                quantity,
+                planned_start_date,
+                priority,
+                status,
+                source_version,
+                source_updated_at
+            )
+            VALUES (
+                :id,
+                :productId,
+                :quantity,
+                :plannedStartDate,
+                :priority,
+                :status,
+                :sourceVersion,
+                :sourceUpdatedAt
+            )
+            ON CONFLICT (id)
+            DO UPDATE SET
+                product_id = EXCLUDED.product_id,
+                quantity = EXCLUDED.quantity,
+                planned_start_date = EXCLUDED.planned_start_date,
+                priority = EXCLUDED.priority,
+                status = EXCLUDED.status,
+                source_version = EXCLUDED.source_version,
+                source_updated_at = EXCLUDED.source_updated_at
+            WHERE EXCLUDED.source_version >
+                  production_orders.source_version
+            """)
+                .param("id", order.id().value())
+                .param("productId", order.productId().value())
+                .param("quantity", order.quantity())
+                .param("plannedStartDate", order.plannedStartDate())
+                .param("priority", order.priority().name())
+                .param("status", order.status().name())
+                .param("sourceVersion", order.sourceVersion())
+                .param("sourceUpdatedAt",
+                        order.sourceUpdatedAt().atOffset(ZoneOffset.UTC))
+                .update();
+
+        return affectedRows == 1;
     }
 }

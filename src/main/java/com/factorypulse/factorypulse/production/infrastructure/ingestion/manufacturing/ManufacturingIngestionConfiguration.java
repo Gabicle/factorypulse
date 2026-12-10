@@ -80,4 +80,15 @@ public class ManufacturingIngestionConfiguration {
 
         return new ManufacturingOrderHttpClient(restClient);
     }
+
+    @Bean
+    public ManufacturingOrderSynchronization manufacturingOrderSynchronization(
+            ManufacturingOrderHttpClient client,
+            ManufacturingOrderJsonIngestion ingestion
+    ) {
+        return new ManufacturingOrderSynchronization(
+                client,
+                ingestion
+        );
+    }
 }

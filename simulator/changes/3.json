@@ -1,0 +1,10 @@
+{
+  "order_number": "PO-1042",
+  "product_code": "ENGINE-X100",
+  "units": 50,
+  "scheduled_start": "2027-01-15",
+  "urgency": "high",
+  "state": "planned",
+  "revision": 2,
+  "last_modified": "2026-12-10T11:00:00Z"
+}

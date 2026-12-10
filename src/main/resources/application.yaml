@@ -1,3 +1,10 @@
 spring:
   application:
     name: factorypulse
+
+factorypulse:
+  manufacturing:
+    base-url: ${MANUFACTURING_BASE_URL:http://127.0.0.1:8081}
+    connect-timeout-ms: 2000
+    read-timeout-ms: 5000
+

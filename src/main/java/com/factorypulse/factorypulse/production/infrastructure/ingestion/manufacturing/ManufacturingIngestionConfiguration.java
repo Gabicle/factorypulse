@@ -3,6 +3,9 @@ package com.factorypulse.factorypulse.production.infrastructure.ingestion.manufa
 import com.factorypulse.factorypulse.production.application.port.ProductionOrderRepository;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.client.SimpleClientHttpRequestFactory;
+import org.springframework.web.client.RestClient;
 import tools.jackson.databind.json.JsonMapper;
 
 @Configuration(proxyBeanMethods = false)
@@ -47,5 +50,34 @@ public class ManufacturingIngestionConfiguration {
                 decoder,
                 processor
         );
+    }
+
+    @Bean
+    public ManufacturingOrderHttpClient manufacturingOrderHttpClient(
+            RestClient.Builder builder,
+            @Value("${factorypulse.manufacturing.base-url}")
+            String baseUrl,
+            @Value("${factorypulse.manufacturing.connect-timeout-ms}")
+            int connectTimeout,
+            @Value("${factorypulse.manufacturing.read-timeout-ms}")
+            int readTimeout
+    ) {
+        if (connectTimeout <= 0 || readTimeout <= 0) {
+            throw new IllegalArgumentException(
+                    "HTTP timeouts must be positive"
+            );
+        }
+
+        var requestFactory = new SimpleClientHttpRequestFactory();
+
+        requestFactory.setConnectTimeout(connectTimeout);
+        requestFactory.setReadTimeout(readTimeout);
+
+        var restClient = builder
+                .baseUrl(baseUrl)
+                .requestFactory(requestFactory)
+                .build();
+
+        return new ManufacturingOrderHttpClient(restClient);
     }
 }

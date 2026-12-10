@@ -3,6 +3,7 @@ package com.factorypulse.factorypulse.production.infrastructure.ingestion.manufa
 import com.factorypulse.factorypulse.production.application.port.ProductionOrderRepository;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import tools.jackson.databind.json.JsonMapper;
 
 @Configuration(proxyBeanMethods = false)
 public class ManufacturingIngestionConfiguration {
@@ -28,5 +29,23 @@ public class ManufacturingIngestionConfiguration {
             ManufacturingOrderIngestionCoordinator coordinator
     ) {
         return new ManufacturingOrderBatchProcessor(coordinator);
+    }
+
+    @Bean
+    public ManufacturingOrderJsonDecoder manufacturingOrderJsonDecoder(
+            JsonMapper jsonMapper
+    ) {
+        return new ManufacturingOrderJsonDecoder(jsonMapper);
+    }
+
+    @Bean
+    public ManufacturingOrderJsonIngestion manufacturingOrderJsonIngestion(
+            ManufacturingOrderJsonDecoder decoder,
+            ManufacturingOrderBatchProcessor processor
+    ) {
+        return new ManufacturingOrderJsonIngestion(
+                decoder,
+                processor
+        );
     }
 }

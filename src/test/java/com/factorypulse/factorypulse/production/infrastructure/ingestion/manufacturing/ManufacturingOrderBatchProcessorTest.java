@@ -5,6 +5,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.dao.DataAccessResourceFailureException;
 
+import java.util.Collections;
 import java.util.List;
 
 import static com.factorypulse.factorypulse.production.application.port.ProductionOrderWriteOutcome.*;
@@ -137,6 +138,150 @@ class ManufacturingOrderBatchProcessorTest {
         verify(coordinator, never()).ingest(fifth);
 
         verifyNoMoreInteractions(coordinator);
+    }
+
+    @Test
+    void shouldProcessMixedDecodingAndIngestionOutcomes() {
+        var first = dto("PO-1001");
+
+        var invalidDomain = new ManufacturingOrderDto(
+                "PO-1003",
+                "ENGINE-X100",
+                -5,
+                "2027-01-15",
+                "NORMAL",
+                "PLANNED",
+                1L,
+                "2026-12-08T10:00:00Z"
+        );
+
+        var fourth = dto("PO-1004");
+
+        when(coordinator.ingest(first))
+                .thenReturn(new ManufacturingOrderIngestionResult.Processed(
+                        new ProductionOrderId("PO-1001"), APPLIED));
+
+        when(coordinator.ingest(invalidDomain))
+                .thenReturn(new ManufacturingOrderIngestionResult.Invalid(
+                        "PO-1003", "Quantity must be positive"));
+
+        when(coordinator.ingest(fourth))
+                .thenReturn(new ManufacturingOrderIngestionResult.Processed(
+                        new ProductionOrderId("PO-1004"), DUPLICATE));
+
+        var result = processor.processDecoded(List.of(
+                new ManufacturingOrderDecodingResult.Decoded(first),
+                new ManufacturingOrderDecodingResult.Invalid(
+                        "PO-1002", "Incompatible quantity type"),
+                new ManufacturingOrderDecodingResult.Decoded(invalidDomain),
+                new ManufacturingOrderDecodingResult.Decoded(fourth)
+        ));
+
+        assertEquals(
+                new ManufacturingOrderBatchResult(1, 0, 1, 0, 2),
+                result
+        );
+
+        assertEquals(4L, result.totalProcessed());
+
+        var ordered = inOrder(coordinator);
+
+        ordered.verify(coordinator).ingest(first);
+        ordered.verify(coordinator).ingest(invalidDomain);
+        ordered.verify(coordinator).ingest(fourth);
+
+        verifyNoMoreInteractions(coordinator);
+    }
+
+    @Test
+    void shouldNotInvokeCoordinatorForDecodingFailure() {
+        var result = processor.processDecoded(List.of(
+                new ManufacturingOrderDecodingResult.Invalid(
+                        "PO-1001", "Incompatible quantity type")
+        ));
+
+        assertEquals(
+                new ManufacturingOrderBatchResult(0, 0, 0, 0, 1),
+                result
+        );
+
+        verifyNoInteractions(coordinator);
+    }
+
+    @Test
+    void shouldStopDecodedBatchOnInfrastructureFailure() {
+        var first = dto("PO-1001");
+        var third = dto("PO-1003");
+        var fourth = dto("PO-1004");
+
+        var failure = new DataAccessResourceFailureException(
+                "Database unavailable"
+        );
+
+        when(coordinator.ingest(first))
+                .thenReturn(new ManufacturingOrderIngestionResult.Processed(
+                        new ProductionOrderId("PO-1001"), APPLIED));
+
+        when(coordinator.ingest(third))
+                .thenThrow(failure);
+
+        var thrown = assertThrows(
+                DataAccessResourceFailureException.class,
+                () -> processor.processDecoded(List.of(
+                        new ManufacturingOrderDecodingResult.Decoded(first),
+                        new ManufacturingOrderDecodingResult.Invalid(
+                                "PO-1002", "Incompatible quantity type"),
+                        new ManufacturingOrderDecodingResult.Decoded(third),
+                        new ManufacturingOrderDecodingResult.Decoded(fourth)
+                ))
+        );
+
+        assertSame(failure, thrown);
+
+        var ordered = inOrder(coordinator);
+
+        ordered.verify(coordinator).ingest(first);
+        ordered.verify(coordinator).ingest(third);
+
+        verify(coordinator, never()).ingest(fourth);
+
+        verifyNoMoreInteractions(coordinator);
+    }
+
+    @Test
+    void shouldHandleEmptyDecodedBatch() {
+        var result = processor.processDecoded(List.of());
+
+        assertEquals(
+                new ManufacturingOrderBatchResult(0, 0, 0, 0, 0),
+                result
+        );
+
+        verifyNoInteractions(coordinator);
+    }
+
+    @Test
+    void shouldRejectNullDecodedBatch() {
+        assertThrows(
+                NullPointerException.class,
+                () -> processor.processDecoded(null)
+        );
+
+        verifyNoInteractions(coordinator);
+    }
+
+    @Test
+    void shouldTreatNullDecodingResultAsInvalid() {
+        var result = processor.processDecoded(
+                Collections.singletonList(null)
+        );
+
+        assertEquals(
+                new ManufacturingOrderBatchResult(0, 0, 0, 0, 1),
+                result
+        );
+
+        verifyNoInteractions(coordinator);
     }
 
     private ManufacturingOrderDto dto(String orderNumber) {

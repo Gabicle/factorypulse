@@ -5,6 +5,7 @@ import org.slf4j.LoggerFactory;
 
 import java.util.List;
 import java.util.Objects;
+import java.util.function.Function;
 
 public final class ManufacturingOrderBatchProcessor {
 
@@ -24,6 +25,51 @@ public final class ManufacturingOrderBatchProcessor {
     ) {
         Objects.requireNonNull(orders, "Orders must not be null");
 
+        return processRecords(
+                orders,
+                coordinator::ingest,
+                this::sourceOrderNumber
+        );
+    }
+
+    public ManufacturingOrderBatchResult processDecoded(
+            List<ManufacturingOrderDecodingResult> records
+    ) {
+        Objects.requireNonNull(records, "Records must not be null");
+
+        return processRecords(
+                records,
+                this::ingestDecodedRecord,
+                this::decodedSourceOrderNumber
+        );
+    }
+
+    private ManufacturingOrderIngestionResult ingestDecodedRecord(
+            ManufacturingOrderDecodingResult result
+    ) {
+        return switch (result) {
+            case ManufacturingOrderDecodingResult.Decoded decoded ->
+                    coordinator.ingest(decoded.order());
+
+            case ManufacturingOrderDecodingResult.Invalid invalid ->
+                    new ManufacturingOrderIngestionResult.Invalid(
+                            invalid.sourceOrderNumber(),
+                            "JSON decoding failed: " + invalid.reason()
+                    );
+
+            case null ->
+                    new ManufacturingOrderIngestionResult.Invalid(
+                            null,
+                            "Decoding result must not be null"
+                    );
+        };
+    }
+
+    private <T> ManufacturingOrderBatchResult processRecords(
+            List<T> records,
+            Function<T, ManufacturingOrderIngestionResult> ingestion,
+            Function<T, String> sourceIdentifier
+    ) {
         int applied = 0;
         int stale = 0;
         int duplicate = 0;
@@ -32,19 +78,19 @@ public final class ManufacturingOrderBatchProcessor {
 
         int position = 0;
 
-        for (var order : orders) {
+        for (T record : records) {
             position++;
 
             ManufacturingOrderIngestionResult result;
 
             try {
-                result = coordinator.ingest(order);
+                result = ingestion.apply(record);
             } catch (RuntimeException exception) {
                 log.error(
                         "Batch stopped at record {}/{}. Source order: {}",
                         position,
-                        orders.size(),
-                        order == null ? null : order.orderNumber(),
+                        records.size(),
+                        sourceIdentifier.apply(record),
                         exception
                 );
 
@@ -87,5 +133,23 @@ public final class ManufacturingOrderBatchProcessor {
                 conflict,
                 invalid
         );
+    }
+
+    private String sourceOrderNumber(ManufacturingOrderDto order) {
+        return order == null ? null : order.orderNumber();
+    }
+
+    private String decodedSourceOrderNumber(
+            ManufacturingOrderDecodingResult result
+    ) {
+        return switch (result) {
+            case ManufacturingOrderDecodingResult.Decoded decoded ->
+                    sourceOrderNumber(decoded.order());
+
+            case ManufacturingOrderDecodingResult.Invalid invalid ->
+                    invalid.sourceOrderNumber();
+
+            case null -> null;
+        };
     }
 }

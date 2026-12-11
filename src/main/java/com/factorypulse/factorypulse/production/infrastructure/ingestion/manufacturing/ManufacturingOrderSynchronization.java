@@ -2,33 +2,41 @@ package com.factorypulse.factorypulse.production.infrastructure.ingestion.manufa
 
 import java.util.Objects;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.Supplier;
 
 public final class ManufacturingOrderSynchronization {
 
-    private final ManufacturingOrderHttpClient client;
-    private final ManufacturingOrderJsonIngestion ingestion;
+    private final Supplier<ManufacturingOrderBatchResult> synchronizationAction;
 
     private final AtomicBoolean running = new AtomicBoolean(false);
 
     public ManufacturingOrderSynchronization(
-            ManufacturingOrderHttpClient client,
+            ManufacturingOrderHttpClient httpClient,
             ManufacturingOrderJsonIngestion ingestion
     ) {
-        this.client = Objects.requireNonNull(client);
-        this.ingestion = Objects.requireNonNull(ingestion);
+        Objects.requireNonNull(httpClient);
+        Objects.requireNonNull(ingestion);
+
+        this.synchronizationAction =
+                () -> ingestion.ingest(httpClient.fetchOrders());
+    }
+
+    public ManufacturingOrderSynchronization(
+            ManufacturingOrderIncrementalSynchronization incrementalSynchronization
+    ) {
+        Objects.requireNonNull(incrementalSynchronization);
+
+        this.synchronizationAction =
+                incrementalSynchronization::synchronize;
     }
 
     public ManufacturingOrderBatchResult synchronize() {
-
         if (!running.compareAndSet(false, true)) {
             throw new ManufacturingSynchronizationAlreadyInProgressException();
         }
 
         try {
-            String payload = client.fetchOrders();
-
-            return ingestion.ingest(payload);
-
+            return synchronizationAction.get();
         } finally {
             running.set(false);
         }

@@ -7,8 +7,13 @@ factorypulse:
     base-url: ${MANUFACTURING_BASE_URL:http://127.0.0.1:8081}
     connect-timeout-ms: 2000
     read-timeout-ms: 5000
+
+    synchronization:
+      mode: ${MANUFACTURING_SYNC_MODE:full}
+      source-key: ${MANUFACTURING_SOURCE_KEY:manufacturer-a}
+      page-size: ${MANUFACTURING_PAGE_SIZE:50}
+
     scheduling:
       enabled: ${MANUFACTURING_SYNC_ENABLED:false}
       initial-delay-ms: 5000
       fixed-delay-ms: 30000
-

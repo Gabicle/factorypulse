@@ -66,7 +66,7 @@ class ManufacturingOrderSynchronizationIntegrationTest {
         );
 
         synchronization =
-                configuration.manufacturingOrderSynchronization(
+                new ManufacturingOrderSynchronization(
                         client,
                         ingestion
                 );

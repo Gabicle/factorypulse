@@ -9,17 +9,20 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class IngestionRejectionTest {
 
+    private static final IngestionFeedKey FEED_KEY =
+            new IngestionFeedKey("manufacturer-a");
+
     @Test
     void shouldCreateValidRejection() {
         var rejection = new IngestionRejection(
-                "manufacturer-a",
+                FEED_KEY,
                 101L,
                 "PO-1042",
                 IngestionRejectionCategory.INVALID,
                 "Invalid quantity"
         );
 
-        assertEquals("manufacturer-a", rejection.sourceKey());
+        assertEquals(FEED_KEY, rejection.feedKey());
         assertEquals(101L, rejection.sequence());
         assertEquals("PO-1042", rejection.sourceOrderId());
         assertEquals(
@@ -32,25 +35,23 @@ class IngestionRejectionTest {
     @Test
     void shouldNormalizeTextFields() {
         var rejection = new IngestionRejection(
-                "  manufacturer-a  ",
+                FEED_KEY,
                 101L,
                 "  PO-1042  ",
                 IngestionRejectionCategory.INVALID,
                 "  Invalid quantity  "
         );
 
-        assertEquals("manufacturer-a", rejection.sourceKey());
+        assertEquals(FEED_KEY, rejection.feedKey());
         assertEquals("PO-1042", rejection.sourceOrderId());
         assertEquals("Invalid quantity", rejection.reason());
     }
 
-    @ParameterizedTest
-    @NullAndEmptySource
-    @ValueSource(strings = {" ", "   ", "\t"})
-    void shouldRejectInvalidSourceKey(String sourceKey) {
-        assertThrows(RuntimeException.class, () ->
+    @Test
+    void shouldRejectNullFeedKey() {
+        assertThrows(NullPointerException.class, () ->
                 new IngestionRejection(
-                        sourceKey,
+                        null,
                         101L,
                         "PO-1042",
                         IngestionRejectionCategory.INVALID,
@@ -64,7 +65,7 @@ class IngestionRejectionTest {
     void shouldRejectNonPositiveSequence(long sequence) {
         assertThrows(IllegalArgumentException.class, () ->
                 new IngestionRejection(
-                        "manufacturer-a",
+                        FEED_KEY,
                         sequence,
                         "PO-1042",
                         IngestionRejectionCategory.INVALID,
@@ -78,7 +79,7 @@ class IngestionRejectionTest {
     @ValueSource(strings = {" ", "   ", "\t"})
     void shouldNormalizeMissingOrderIdToNull(String orderId) {
         var rejection = new IngestionRejection(
-                "manufacturer-a",
+                FEED_KEY,
                 101L,
                 orderId,
                 IngestionRejectionCategory.INVALID,
@@ -92,7 +93,7 @@ class IngestionRejectionTest {
     void shouldRejectNullCategory() {
         assertThrows(NullPointerException.class, () ->
                 new IngestionRejection(
-                        "manufacturer-a",
+                        FEED_KEY,
                         101L,
                         "PO-1042",
                         null,
@@ -105,7 +106,7 @@ class IngestionRejectionTest {
     void shouldRejectNullReason() {
         assertThrows(NullPointerException.class, () ->
                 new IngestionRejection(
-                        "manufacturer-a",
+                        FEED_KEY,
                         101L,
                         "PO-1042",
                         IngestionRejectionCategory.INVALID,
@@ -119,7 +120,7 @@ class IngestionRejectionTest {
     void shouldRejectBlankReason(String reason) {
         assertThrows(IllegalArgumentException.class, () ->
                 new IngestionRejection(
-                        "manufacturer-a",
+                        FEED_KEY,
                         101L,
                         "PO-1042",
                         IngestionRejectionCategory.INVALID,
@@ -131,7 +132,7 @@ class IngestionRejectionTest {
     @Test
     void shouldAcceptConflictCategory() {
         var rejection = new IngestionRejection(
-                "manufacturer-a",
+                FEED_KEY,
                 101L,
                 "PO-1042",
                 IngestionRejectionCategory.CONFLICT,

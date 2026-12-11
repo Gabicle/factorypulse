@@ -41,7 +41,7 @@ public class JdbcIngestionRejectionRepository
                         )
                         ON CONFLICT (source_key, sequence) DO NOTHING
                         """)
-                .param("sourceKey", rejection.sourceKey())
+                .param("sourceKey", rejection.feedKey().value())
                 .param("sequence", rejection.sequence())
                 .param("sourceOrderId", rejection.sourceOrderId(), Types.VARCHAR)
                 .param("category", rejection.category().name())

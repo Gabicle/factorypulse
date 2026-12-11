@@ -1,8 +1,7 @@
 package com.factorypulse.factorypulse.production.infrastructure.ingestion.manufacturing;
 
-import com.factorypulse.factorypulse.shared.ingestion.IngestionCheckpoint;
 import com.factorypulse.factorypulse.shared.ingestion.IngestionCheckpointRepository;
-
+import com.factorypulse.factorypulse.shared.ingestion.IngestionFeedKey;
 import java.util.Objects;
 
 public final class ManufacturingOrderIncrementalSynchronization {
@@ -12,7 +11,7 @@ public final class ManufacturingOrderIncrementalSynchronization {
     private final ManufacturingOrderChangePageProcessor processor;
     private final IngestionCheckpointRepository checkpointRepository;
 
-    private final String sourceKey;
+    private final IngestionFeedKey feedKey;
     private final int pageSize;
 
     public ManufacturingOrderIncrementalSynchronization(
@@ -27,8 +26,8 @@ public final class ManufacturingOrderIncrementalSynchronization {
         this.decoder = Objects.requireNonNull(decoder);
         this.processor = Objects.requireNonNull(processor);
         this.checkpointRepository = Objects.requireNonNull(checkpointRepository);
+        this.feedKey = new IngestionFeedKey(sourceKey);
 
-        this.sourceKey = IngestionCheckpoint.normalizeSourceKey(sourceKey);
 
         if (pageSize < 1 || pageSize > 100) {
             throw new IllegalArgumentException(
@@ -41,7 +40,7 @@ public final class ManufacturingOrderIncrementalSynchronization {
 
     public ManufacturingOrderBatchResult synchronize() {
 
-        var checkpoint = checkpointRepository.loadOrInitialize(sourceKey);
+        var checkpoint = checkpointRepository.loadOrInitialize(feedKey);
 
         long after = checkpoint.lastProcessedSequence();
 
@@ -53,18 +52,18 @@ public final class ManufacturingOrderIncrementalSynchronization {
             return new ManufacturingOrderBatchResult(0, 0, 0, 0, 0);
         }
 
-        var result = processor.process(sourceKey, page);
+        var result = processor.process(feedKey, page);
 
         boolean advanced = checkpointRepository.advance(
-                sourceKey,
+                feedKey,
                 after,
                 page.nextSequence()
         );
 
         if (!advanced) {
             throw new IllegalStateException(
-                    "Checkpoint changed during synchronization for source: "
-                            + sourceKey
+                    "Checkpoint changed during synchronization for feed: "
+                            + feedKey.value()
             );
         }
 

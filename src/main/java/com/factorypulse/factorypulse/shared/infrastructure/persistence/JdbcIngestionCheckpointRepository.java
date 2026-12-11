@@ -2,7 +2,7 @@ package com.factorypulse.factorypulse.shared.infrastructure.persistence;
 
 import com.factorypulse.factorypulse.shared.ingestion.IngestionCheckpoint;
 import com.factorypulse.factorypulse.shared.ingestion.IngestionCheckpointRepository;
-
+import com.factorypulse.factorypulse.shared.ingestion.IngestionFeedKey;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
@@ -22,29 +22,28 @@ public class JdbcIngestionCheckpointRepository
 
     @Override
     @Transactional
-    public IngestionCheckpoint loadOrInitialize(String sourceKey) {
+    public IngestionCheckpoint loadOrInitialize(IngestionFeedKey feedKey) {
 
-        String normalizedKey =
-                IngestionCheckpoint.normalizeSourceKey(sourceKey);
+        Objects.requireNonNull(feedKey, "Feed key must not be null");
 
         jdbcClient.sql("""
-                INSERT INTO ingestion_checkpoints (source_key)
-                VALUES (:sourceKey)
-                ON CONFLICT (source_key) DO NOTHING
-                """)
-                .param("sourceKey", normalizedKey)
+                        INSERT INTO ingestion_checkpoints (source_key)
+                        VALUES (:sourceKey)
+                        ON CONFLICT (source_key) DO NOTHING
+                        """)
+                .param("sourceKey", feedKey.value())
                 .update();
 
         return jdbcClient.sql("""
-                SELECT source_key,
-                       last_processed_sequence,
-                       updated_at
-                FROM ingestion_checkpoints
-                WHERE source_key = :sourceKey
-                """)
-                .param("sourceKey", normalizedKey)
+                        SELECT source_key,
+                               last_processed_sequence,
+                               updated_at
+                        FROM ingestion_checkpoints
+                        WHERE source_key = :sourceKey
+                        """)
+                .param("sourceKey", feedKey.value())
                 .query((rs, rowNum) -> new IngestionCheckpoint(
-                        rs.getString("source_key"),
+                        new IngestionFeedKey(rs.getString("source_key")),
                         rs.getLong("last_processed_sequence"),
                         rs.getObject(
                                 "updated_at",
@@ -57,13 +56,11 @@ public class JdbcIngestionCheckpointRepository
     @Override
     @Transactional
     public boolean advance(
-            String sourceKey,
+            IngestionFeedKey feedKey,
             long expectedSequence,
             long nextSequence
     ) {
-
-        String normalizedKey =
-                IngestionCheckpoint.normalizeSourceKey(sourceKey);
+        Objects.requireNonNull(feedKey, "Feed key must not be null");
 
         if (expectedSequence < 0) {
             throw new IllegalArgumentException(
@@ -78,13 +75,13 @@ public class JdbcIngestionCheckpointRepository
         }
 
         int affectedRows = jdbcClient.sql("""
-                UPDATE ingestion_checkpoints
-                SET last_processed_sequence = :nextSequence,
-                    updated_at = CURRENT_TIMESTAMP
-                WHERE source_key = :sourceKey
-                  AND last_processed_sequence = :expectedSequence
-                """)
-                .param("sourceKey", normalizedKey)
+                        UPDATE ingestion_checkpoints
+                        SET last_processed_sequence = :nextSequence,
+                            updated_at = CURRENT_TIMESTAMP
+                        WHERE source_key = :sourceKey
+                          AND last_processed_sequence = :expectedSequence
+                        """)
+                .param("sourceKey", feedKey.value())
                 .param("expectedSequence", expectedSequence)
                 .param("nextSequence", nextSequence)
                 .update();

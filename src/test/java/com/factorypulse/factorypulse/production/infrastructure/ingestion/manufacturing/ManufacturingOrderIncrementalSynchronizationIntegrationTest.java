@@ -5,6 +5,7 @@ import com.factorypulse.factorypulse.production.application.port.ProductionOrder
 import com.factorypulse.factorypulse.production.domain.ProductionOrderId;
 import com.factorypulse.factorypulse.shared.ingestion.IngestionCheckpoint;
 import com.factorypulse.factorypulse.shared.ingestion.IngestionCheckpointRepository;
+import com.factorypulse.factorypulse.shared.ingestion.IngestionFeedKey;
 import com.factorypulse.factorypulse.shared.ingestion.IngestionRejectionRepository;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -25,6 +26,10 @@ import static org.mockito.Mockito.*;
 class ManufacturingOrderIncrementalSynchronizationIntegrationTest {
 
     private static final String SOURCE_KEY = "manufacturer-incremental-test";
+
+    private static final IngestionFeedKey FEED_KEY =
+            new IngestionFeedKey(SOURCE_KEY);
+
     private static final int PAGE_SIZE = 2;
 
     private static final String FIRST_ORDER = "PO-INC-1001";
@@ -259,15 +264,15 @@ class ManufacturingOrderIncrementalSynchronizationIntegrationTest {
 
                     @Override
                     public IngestionCheckpoint loadOrInitialize(
-                            String sourceKey
+                            IngestionFeedKey feedKey
                     ) {
                         return checkpointRepository
-                                .loadOrInitialize(sourceKey);
+                                .loadOrInitialize(feedKey);
                     }
 
                     @Override
                     public boolean advance(
-                            String sourceKey,
+                            IngestionFeedKey feedKey,
                             long expectedSequence,
                             long nextSequence
                     ) {
@@ -327,7 +332,7 @@ class ManufacturingOrderIncrementalSynchronizationIntegrationTest {
 
     private long currentCheckpoint() {
         return checkpointRepository
-                .loadOrInitialize(SOURCE_KEY)
+                .loadOrInitialize(FEED_KEY)
                 .lastProcessedSequence();
     }
 

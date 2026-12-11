@@ -1,8 +1,6 @@
 package com.factorypulse.factorypulse.shared.ingestion;
 
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.ValueSource;
 
 import java.time.Instant;
 
@@ -13,15 +11,18 @@ class IngestionCheckpointTest {
     private static final Instant UPDATED_AT =
             Instant.parse("2026-12-10T10:00:00Z");
 
+    private static final IngestionFeedKey FEED_KEY =
+            new IngestionFeedKey("manufacturer-a");
+
     @Test
-    void shouldNormalizeSourceKeyAndAcceptZeroSequence() {
+    void shouldAcceptZeroSequence() {
         var checkpoint = new IngestionCheckpoint(
-                "  Manufacturing  ",
+                FEED_KEY,
                 0L,
                 UPDATED_AT
         );
 
-        assertEquals("Manufacturing", checkpoint.sourceKey());
+        assertEquals(FEED_KEY, checkpoint.feedKey());
         assertEquals(0L, checkpoint.lastProcessedSequence());
         assertEquals(UPDATED_AT, checkpoint.updatedAt());
     }
@@ -29,28 +30,12 @@ class IngestionCheckpointTest {
     @Test
     void shouldRejectNegativeSequence() {
         assertThrows(IllegalArgumentException.class, () ->
-                new IngestionCheckpoint(
-                        "manufacturing",
-                        -1L,
-                        UPDATED_AT
-                )
-        );
-    }
-
-    @ParameterizedTest
-    @ValueSource(strings = {"", " ", "\t"})
-    void shouldRejectBlankSourceKey(String sourceKey) {
-        assertThrows(IllegalArgumentException.class, () ->
-                new IngestionCheckpoint(
-                        sourceKey,
-                        0L,
-                        UPDATED_AT
-                )
+                new IngestionCheckpoint(FEED_KEY, -1L, UPDATED_AT)
         );
     }
 
     @Test
-    void shouldRejectNullSourceKey() {
+    void shouldRejectNullFeedKey() {
         assertThrows(NullPointerException.class, () ->
                 new IngestionCheckpoint(null, 0L, UPDATED_AT)
         );
@@ -59,7 +44,7 @@ class IngestionCheckpointTest {
     @Test
     void shouldRejectNullUpdatedAt() {
         assertThrows(NullPointerException.class, () ->
-                new IngestionCheckpoint("manufacturing", 0L, null)
+                new IngestionCheckpoint(FEED_KEY, 0L, null)
         );
     }
 }

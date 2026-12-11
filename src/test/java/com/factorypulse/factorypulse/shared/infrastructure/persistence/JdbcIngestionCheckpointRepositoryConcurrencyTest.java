@@ -3,6 +3,7 @@ package com.factorypulse.factorypulse.shared.infrastructure.persistence;
 import com.factorypulse.factorypulse.PostgresTestConfiguration;
 import com.factorypulse.factorypulse.shared.ingestion.IngestionCheckpointRepository;
 
+import com.factorypulse.factorypulse.shared.ingestion.IngestionFeedKey;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -27,8 +28,7 @@ import static org.junit.jupiter.api.Assertions.*;
 @Timeout(30)
 class JdbcIngestionCheckpointRepositoryConcurrencyTest {
 
-    private static final String SOURCE_KEY =
-            "checkpoint-concurrency-test";
+    private static final IngestionFeedKey SOURCE_KEY = new IngestionFeedKey("checkpoint-concurrency-test");
 
     @Autowired
     private IngestionCheckpointRepository repository;
@@ -40,10 +40,10 @@ class JdbcIngestionCheckpointRepositoryConcurrencyTest {
     @AfterEach
     void cleanDatabase() {
         jdbcClient.sql("""
-                DELETE FROM ingestion_checkpoints
-                WHERE source_key = :sourceKey
-                """)
-                .param("sourceKey", SOURCE_KEY)
+                        DELETE FROM ingestion_checkpoints
+                        WHERE source_key = :sourceKey
+                        """)
+                .param("sourceKey", SOURCE_KEY.value())
                 .update();
     }
 
@@ -91,11 +91,11 @@ class JdbcIngestionCheckpointRepositoryConcurrencyTest {
         assertEquals(first, second);
 
         long count = jdbcClient.sql("""
-                SELECT COUNT(*)
-                FROM ingestion_checkpoints
-                WHERE source_key = :sourceKey
-                """)
-                .param("sourceKey", SOURCE_KEY)
+                        SELECT COUNT(*)
+                        FROM ingestion_checkpoints
+                        WHERE source_key = :sourceKey
+                        """)
+                .param("sourceKey", SOURCE_KEY.value())
                 .query(Long.class)
                 .single();
 

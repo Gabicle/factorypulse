@@ -1,6 +1,6 @@
 package com.factorypulse.factorypulse.production.infrastructure.ingestion.manufacturing;
 
-import com.factorypulse.factorypulse.shared.ingestion.IngestionCheckpoint;
+import com.factorypulse.factorypulse.shared.ingestion.IngestionFeedKey;
 import com.factorypulse.factorypulse.shared.ingestion.IngestionRejection;
 import com.factorypulse.factorypulse.shared.ingestion.IngestionRejectionCategory;
 import com.factorypulse.factorypulse.shared.ingestion.IngestionRejectionRepository;
@@ -21,10 +21,10 @@ public final class ManufacturingOrderChangePageProcessor {
     }
 
     public ManufacturingOrderBatchResult process(
-            String sourceKey,
+            IngestionFeedKey feedKey,
             ManufacturingOrderChangePage page
     ) {
-        sourceKey = IngestionCheckpoint.normalizeSourceKey(sourceKey);
+        Objects.requireNonNull(feedKey, "Feed key must not be null");
         Objects.requireNonNull(page, "Page must not be null");
 
         int applied = 0;
@@ -34,7 +34,6 @@ public final class ManufacturingOrderChangePageProcessor {
         int invalid = 0;
 
         for (var change : page.changes()) {
-
             var result = ingest(change.result());
 
             switch (result) {
@@ -47,7 +46,7 @@ public final class ManufacturingOrderChangePageProcessor {
                         case CONFLICT -> {
                             rejectionRepository.record(
                                     new IngestionRejection(
-                                            sourceKey,
+                                            feedKey,
                                             change.sequence(),
                                             processed.orderId().value(),
                                             IngestionRejectionCategory.CONFLICT,
@@ -63,7 +62,7 @@ public final class ManufacturingOrderChangePageProcessor {
                 case ManufacturingOrderIngestionResult.Invalid rejected -> {
                     rejectionRepository.record(
                             new IngestionRejection(
-                                    sourceKey,
+                                    feedKey,
                                     change.sequence(),
                                     rejected.sourceOrderNumber(),
                                     IngestionRejectionCategory.INVALID,
@@ -89,14 +88,12 @@ public final class ManufacturingOrderChangePageProcessor {
             ManufacturingOrderDecodingResult result
     ) {
         return switch (result) {
-            case ManufacturingOrderDecodingResult.Decoded decoded ->
-                    coordinator.ingest(decoded.order());
+            case ManufacturingOrderDecodingResult.Decoded decoded -> coordinator.ingest(decoded.order());
 
-            case ManufacturingOrderDecodingResult.Invalid invalid ->
-                    new ManufacturingOrderIngestionResult.Invalid(
-                            invalid.sourceOrderNumber(),
-                            "JSON decoding failed: " + invalid.reason()
-                    );
+            case ManufacturingOrderDecodingResult.Invalid invalid -> new ManufacturingOrderIngestionResult.Invalid(
+                    invalid.sourceOrderNumber(),
+                    "JSON decoding failed: " + invalid.reason()
+            );
         };
     }
 }

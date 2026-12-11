@@ -2,10 +2,10 @@ package com.factorypulse.factorypulse.shared.ingestion;
 
 public interface IngestionCheckpointRepository {
 
-    IngestionCheckpoint loadOrInitialize(String sourceKey);
+    IngestionCheckpoint loadOrInitialize(IngestionFeedKey feedKey);
 
     boolean advance(
-            String sourceKey,
+            IngestionFeedKey feedKey,
             long expectedSequence,
             long nextSequence
     );

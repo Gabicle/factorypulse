@@ -2,6 +2,7 @@ package com.factorypulse.factorypulse.production.infrastructure.ingestion.manufa
 
 import com.factorypulse.factorypulse.production.application.port.ProductionOrderWriteOutcome;
 import com.factorypulse.factorypulse.production.domain.ProductionOrderId;
+import com.factorypulse.factorypulse.shared.ingestion.IngestionFeedKey;
 import com.factorypulse.factorypulse.shared.ingestion.IngestionRejection;
 import com.factorypulse.factorypulse.shared.ingestion.IngestionRejectionCategory;
 import com.factorypulse.factorypulse.shared.ingestion.IngestionRejectionRepository;
@@ -17,7 +18,8 @@ import static org.mockito.Mockito.*;
 
 class ManufacturingOrderChangePageProcessorTest {
 
-    private static final String SOURCE_KEY = "manufacturer-a";
+    private static final IngestionFeedKey FEED_KEY =
+            new IngestionFeedKey("manufacturer-a");
 
     private final ManufacturingOrderIngestionCoordinator coordinator =
             mock(ManufacturingOrderIngestionCoordinator.class);
@@ -34,7 +36,7 @@ class ManufacturingOrderChangePageProcessorTest {
     @Test
     void shouldHandleEmptyPage() {
         var result = processor.process(
-                SOURCE_KEY,
+                FEED_KEY,
                 new ManufacturingOrderChangePage(100L, List.of())
         );
 
@@ -59,7 +61,7 @@ class ManufacturingOrderChangePageProcessorTest {
         stubOutcome(order, outcome);
 
         var result = processor.process(
-                SOURCE_KEY,
+                FEED_KEY,
                 page(change(101L, order))
         );
 
@@ -83,7 +85,7 @@ class ManufacturingOrderChangePageProcessorTest {
         stubOutcome(order, CONFLICT);
 
         var result = processor.process(
-                SOURCE_KEY,
+                FEED_KEY,
                 page(change(101L, order))
         );
 
@@ -94,7 +96,7 @@ class ManufacturingOrderChangePageProcessorTest {
 
         verify(rejectionRepository).record(
                 new IngestionRejection(
-                        SOURCE_KEY,
+                        FEED_KEY,
                         101L,
                         "PO-1042",
                         IngestionRejectionCategory.CONFLICT,
@@ -116,7 +118,7 @@ class ManufacturingOrderChangePageProcessorTest {
                 );
 
         var result = processor.process(
-                SOURCE_KEY,
+                FEED_KEY,
                 page(change(101L, order))
         );
 
@@ -127,7 +129,7 @@ class ManufacturingOrderChangePageProcessorTest {
 
         verify(rejectionRepository).record(
                 new IngestionRejection(
-                        SOURCE_KEY,
+                        FEED_KEY,
                         101L,
                         "PO-1042",
                         IngestionRejectionCategory.INVALID,
@@ -141,7 +143,7 @@ class ManufacturingOrderChangePageProcessorTest {
         var change = invalidChange(101L);
 
         var result = processor.process(
-                SOURCE_KEY,
+                FEED_KEY,
                 page(change)
         );
 
@@ -154,7 +156,7 @@ class ManufacturingOrderChangePageProcessorTest {
 
         verify(rejectionRepository).record(
                 new IngestionRejection(
-                        SOURCE_KEY,
+                        FEED_KEY,
                         101L,
                         null,
                         IngestionRejectionCategory.INVALID,
@@ -176,7 +178,7 @@ class ManufacturingOrderChangePageProcessorTest {
         stubOutcome(conflict, CONFLICT);
 
         var result = processor.process(
-                SOURCE_KEY,
+                FEED_KEY,
                 page(
                         change(101L, applied),
                         change(102L, stale),
@@ -212,7 +214,7 @@ class ManufacturingOrderChangePageProcessorTest {
         var exception = assertThrows(
                 IllegalStateException.class,
                 () -> processor.process(
-                        SOURCE_KEY,
+                        FEED_KEY,
                         page(
                                 change(101L, first),
                                 change(102L, second),
@@ -248,7 +250,7 @@ class ManufacturingOrderChangePageProcessorTest {
         var exception = assertThrows(
                 IllegalStateException.class,
                 () -> processor.process(
-                        SOURCE_KEY,
+                        FEED_KEY,
                         page(
                                 change(101L, first),
                                 invalidChange(102L),

@@ -3,15 +3,14 @@ package com.factorypulse.factorypulse.shared.ingestion;
 import java.util.Objects;
 
 public record IngestionRejection(
-        String sourceKey,
+        IngestionFeedKey feedKey,
         long sequence,
         String sourceOrderId,
         IngestionRejectionCategory category,
         String reason
 ) {
-
     public IngestionRejection {
-        sourceKey = IngestionCheckpoint.normalizeSourceKey(sourceKey);
+        Objects.requireNonNull(feedKey, "Feed key must not be null");
 
         if (sequence <= 0) {
             throw new IllegalArgumentException(
@@ -28,7 +27,6 @@ public record IngestionRejection(
         }
 
         Objects.requireNonNull(category, "Category must not be null");
-
         Objects.requireNonNull(reason, "Reason must not be null");
 
         reason = reason.strip();

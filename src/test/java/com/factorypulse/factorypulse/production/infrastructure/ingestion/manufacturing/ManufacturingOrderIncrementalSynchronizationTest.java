@@ -2,6 +2,7 @@ package com.factorypulse.factorypulse.production.infrastructure.ingestion.manufa
 
 import com.factorypulse.factorypulse.shared.ingestion.IngestionCheckpoint;
 import com.factorypulse.factorypulse.shared.ingestion.IngestionCheckpointRepository;
+import com.factorypulse.factorypulse.shared.ingestion.IngestionFeedKey;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -14,6 +15,9 @@ import static org.mockito.Mockito.*;
 class ManufacturingOrderIncrementalSynchronizationTest {
 
     private static final String SOURCE_KEY = "manufacturer-a";
+    private static final IngestionFeedKey FEED_KEY =
+            new IngestionFeedKey(SOURCE_KEY);
+
     private static final int PAGE_SIZE = 50;
     private static final long CHECKPOINT = 100L;
     private static final String PAYLOAD = "raw-json-payload";
@@ -42,9 +46,9 @@ class ManufacturingOrderIncrementalSynchronizationTest {
 
     @BeforeEach
     void setUp() {
-        when(checkpointRepository.loadOrInitialize(SOURCE_KEY))
+        when(checkpointRepository.loadOrInitialize(FEED_KEY))
                 .thenReturn(new IngestionCheckpoint(
-                        SOURCE_KEY,
+                        FEED_KEY,
                         CHECKPOINT,
                         Instant.parse("2026-12-10T10:00:00Z")
                 ));
@@ -59,10 +63,10 @@ class ManufacturingOrderIncrementalSynchronizationTest {
 
         stubPage(page);
 
-        when(processor.process(SOURCE_KEY, page))
+        when(processor.process(FEED_KEY, page))
                 .thenReturn(batchResult);
 
-        when(checkpointRepository.advance(SOURCE_KEY, CHECKPOINT, 102L))
+        when(checkpointRepository.advance(FEED_KEY, CHECKPOINT, 102L))
                 .thenReturn(true);
 
         assertEquals(batchResult, synchronization.synchronize());
@@ -75,7 +79,7 @@ class ManufacturingOrderIncrementalSynchronizationTest {
         );
 
         ordered.verify(checkpointRepository)
-                .loadOrInitialize(SOURCE_KEY);
+                .loadOrInitialize(FEED_KEY);
 
         ordered.verify(httpClient)
                 .fetchChanges(CHECKPOINT, PAGE_SIZE);
@@ -84,10 +88,10 @@ class ManufacturingOrderIncrementalSynchronizationTest {
                 .decode(PAYLOAD, CHECKPOINT, PAGE_SIZE);
 
         ordered.verify(processor)
-                .process(SOURCE_KEY, page);
+                .process(FEED_KEY, page);
 
         ordered.verify(checkpointRepository)
-                .advance(SOURCE_KEY, CHECKPOINT, 102L);
+                .advance(FEED_KEY, CHECKPOINT, 102L);
     }
 
     @Test
@@ -99,16 +103,16 @@ class ManufacturingOrderIncrementalSynchronizationTest {
 
         stubPage(page);
 
-        when(processor.process(SOURCE_KEY, page))
+        when(processor.process(FEED_KEY, page))
                 .thenReturn(batchResult);
 
-        when(checkpointRepository.advance(SOURCE_KEY, CHECKPOINT, 102L))
+        when(checkpointRepository.advance(FEED_KEY, CHECKPOINT, 102L))
                 .thenReturn(true);
 
         assertEquals(batchResult, synchronization.synchronize());
 
         verify(checkpointRepository)
-                .advance(SOURCE_KEY, CHECKPOINT, 102L);
+                .advance(FEED_KEY, CHECKPOINT, 102L);
     }
 
     @Test
@@ -179,7 +183,7 @@ class ManufacturingOrderIncrementalSynchronizationTest {
 
         var failure = new IllegalStateException("Database unavailable");
 
-        when(processor.process(SOURCE_KEY, page))
+        when(processor.process(FEED_KEY, page))
                 .thenThrow(failure);
 
         var exception = assertThrows(
@@ -198,12 +202,12 @@ class ManufacturingOrderIncrementalSynchronizationTest {
 
         stubPage(page);
 
-        when(processor.process(SOURCE_KEY, page))
+        when(processor.process(FEED_KEY, page))
                 .thenReturn(
                         new ManufacturingOrderBatchResult(2, 0, 0, 0, 0)
                 );
 
-        when(checkpointRepository.advance(SOURCE_KEY, CHECKPOINT, 102L))
+        when(checkpointRepository.advance(FEED_KEY, CHECKPOINT, 102L))
                 .thenReturn(false);
 
         var exception = assertThrows(
@@ -216,7 +220,7 @@ class ManufacturingOrderIncrementalSynchronizationTest {
         );
 
         verify(checkpointRepository, times(1))
-                .advance(SOURCE_KEY, CHECKPOINT, 102L);
+                .advance(FEED_KEY, CHECKPOINT, 102L);
     }
 
     @Test
@@ -225,7 +229,7 @@ class ManufacturingOrderIncrementalSynchronizationTest {
 
         stubPage(page);
 
-        when(processor.process(SOURCE_KEY, page))
+        when(processor.process(FEED_KEY, page))
                 .thenReturn(
                         new ManufacturingOrderBatchResult(2, 0, 0, 0, 0)
                 );
@@ -234,7 +238,7 @@ class ManufacturingOrderIncrementalSynchronizationTest {
                 "Checkpoint persistence failed"
         );
 
-        when(checkpointRepository.advance(SOURCE_KEY, CHECKPOINT, 102L))
+        when(checkpointRepository.advance(FEED_KEY, CHECKPOINT, 102L))
                 .thenThrow(failure);
 
         var exception = assertThrows(
@@ -255,7 +259,7 @@ class ManufacturingOrderIncrementalSynchronizationTest {
 
     private void verifyCheckpointNotAdvanced() {
         verify(checkpointRepository, never())
-                .advance(anyString(), anyLong(), anyLong());
+                .advance(any(IngestionFeedKey.class), anyLong(), anyLong());
     }
 
     private ManufacturingOrderChangePage page() {

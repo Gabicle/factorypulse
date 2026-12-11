@@ -12,6 +12,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.transaction.annotation.Transactional;
+import com.factorypulse.factorypulse.shared.ingestion.IngestionFeedKey;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -27,80 +28,89 @@ class JdbcIngestionCheckpointRepositoryTest {
     @Autowired
     private JdbcClient jdbcClient;
 
+    private static final IngestionFeedKey MANUFACTURING =
+            new IngestionFeedKey("manufacturing");
+
+    private static final IngestionFeedKey INVENTORY =
+            new IngestionFeedKey("inventory");
+
+    private static final IngestionFeedKey UNINITIALIZED =
+            new IngestionFeedKey("uninitialized");
+
     @Test
     void shouldInitializeNewSource() {
         var checkpoint =
-                repository.loadOrInitialize("manufacturing");
+                repository.loadOrInitialize(MANUFACTURING);
 
-        assertEquals("manufacturing", checkpoint.sourceKey());
+        assertEquals(MANUFACTURING, checkpoint.feedKey());
         assertEquals(0L, checkpoint.lastProcessedSequence());
         assertNotNull(checkpoint.updatedAt());
     }
 
     @Test
     void shouldAdvanceAndPreserveExistingCheckpoint() {
-        repository.loadOrInitialize("manufacturing");
+        repository.loadOrInitialize(MANUFACTURING);
 
         assertTrue(
-                repository.advance("manufacturing", 0L, 100L)
+                repository.advance(MANUFACTURING, 0L, 100L)
         );
 
         var checkpoint =
-                repository.loadOrInitialize("manufacturing");
+                repository.loadOrInitialize(MANUFACTURING);
 
         assertEquals(100L, checkpoint.lastProcessedSequence());
 
         assertEquals(
                 checkpoint,
-                repository.loadOrInitialize("manufacturing")
+                repository.loadOrInitialize(MANUFACTURING)
         );
     }
 
     @Test
     void shouldMaintainIndependentCheckpoints() {
-        repository.loadOrInitialize("manufacturing");
-        repository.loadOrInitialize("inventory");
+        repository.loadOrInitialize(MANUFACTURING);
+        repository.loadOrInitialize(INVENTORY);
 
         assertTrue(
-                repository.advance("manufacturing", 0L, 100L)
+                repository.advance(MANUFACTURING, 0L, 100L)
         );
 
         assertTrue(
-                repository.advance("inventory", 0L, 200L)
+                repository.advance(INVENTORY, 0L, 200L)
         );
 
         assertTrue(
-                repository.advance("manufacturing", 100L, 120L)
+                repository.advance(MANUFACTURING, 100L, 120L)
         );
 
         assertEquals(
                 120L,
-                repository.loadOrInitialize("manufacturing")
+                repository.loadOrInitialize(MANUFACTURING)
                         .lastProcessedSequence()
         );
 
         assertEquals(
                 200L,
-                repository.loadOrInitialize("inventory")
+                repository.loadOrInitialize(INVENTORY)
                         .lastProcessedSequence()
         );
     }
 
     @Test
     void shouldRejectUnexpectedSequence() {
-        repository.loadOrInitialize("manufacturing");
+        repository.loadOrInitialize(MANUFACTURING);
 
         assertTrue(
-                repository.advance("manufacturing", 0L, 100L)
+                repository.advance(MANUFACTURING, 0L, 100L)
         );
 
         assertFalse(
-                repository.advance("manufacturing", 0L, 200L)
+                repository.advance(MANUFACTURING, 0L, 200L)
         );
 
         assertEquals(
                 100L,
-                repository.loadOrInitialize("manufacturing")
+                repository.loadOrInitialize(MANUFACTURING)
                         .lastProcessedSequence()
         );
     }
@@ -109,7 +119,7 @@ class JdbcIngestionCheckpointRepositoryTest {
     void shouldRejectAdvancementBeforeInitialization() {
 
         assertFalse(
-                repository.advance("uninitialized", 0L, 10L)
+                repository.advance(UNINITIALIZED, 0L, 10L)
         );
 
         long count = jdbcClient.sql("""
@@ -117,7 +127,7 @@ class JdbcIngestionCheckpointRepositoryTest {
                 FROM ingestion_checkpoints
                 WHERE source_key = :sourceKey
                 """)
-                .param("sourceKey", "uninitialized")
+                .param("sourceKey", UNINITIALIZED.value())
                 .query(Long.class)
                 .single();
 
@@ -137,7 +147,7 @@ class JdbcIngestionCheckpointRepositoryTest {
     ) {
         assertThrows(IllegalArgumentException.class, () ->
                 repository.advance(
-                        "manufacturing",
+                        MANUFACTURING,
                         expected,
                         next
                 )
@@ -145,13 +155,13 @@ class JdbcIngestionCheckpointRepositoryTest {
     }
 
     @Test
-    void shouldRejectBlankSourceKey() {
-        assertThrows(IllegalArgumentException.class, () ->
-                repository.loadOrInitialize(" ")
+    void shouldRejectNullFeedKey() {
+        assertThrows(NullPointerException.class, () ->
+                repository.loadOrInitialize(null)
         );
 
-        assertThrows(IllegalArgumentException.class, () ->
-                repository.advance(" ", 0L, 100L)
+        assertThrows(NullPointerException.class, () ->
+                repository.advance(null, 0L, 100L)
         );
     }
 }

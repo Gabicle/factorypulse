@@ -38,7 +38,7 @@ public final class ManufacturingOrderJsonDecoder {
         return List.copyOf(results);
     }
 
-    private ManufacturingOrderDecodingResult decodeRecord(JsonNode node) {
+     ManufacturingOrderDecodingResult decodeRecord(JsonNode node) {
 
         if (!node.isObject()) {
             return new ManufacturingOrderDecodingResult.Invalid(

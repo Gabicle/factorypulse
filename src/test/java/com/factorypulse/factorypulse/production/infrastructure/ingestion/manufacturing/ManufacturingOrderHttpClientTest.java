@@ -126,9 +126,115 @@ class ManufacturingOrderHttpClientTest {
         );
     }
 
+    @Test
+    void shouldFetchChangesAfterCheckpoint() {
+        String payload = """
+            {
+                "next_sequence": 106,
+                "changes": []
+            }
+            """;
+
+        expectChangesGet(105L, 50)
+                .andRespond(withSuccess(
+                        payload,
+                        MediaType.APPLICATION_JSON
+                ));
+
+        assertEquals(payload, client.fetchChanges(105L, 50));
+    }
+
+    @Test
+    void shouldFetchChangesFromBeginning() {
+        String payload = """
+            {
+                "next_sequence": 0,
+                "changes": []
+            }
+            """;
+
+        expectChangesGet(0L, 100)
+                .andRespond(withSuccess(
+                        payload,
+                        MediaType.APPLICATION_JSON
+                ));
+
+        assertEquals(payload, client.fetchChanges(0L, 100));
+    }
+
+    @Test
+    void shouldAcceptEmptyChangePage() {
+        String payload = """
+            {
+                "next_sequence": 3,
+                "changes": []
+            }
+            """;
+
+        expectChangesGet(3L, 2)
+                .andRespond(withSuccess(
+                        payload,
+                        MediaType.APPLICATION_JSON
+                ));
+
+        assertEquals(payload, client.fetchChanges(3L, 2));
+    }
+
+    @Test
+    void shouldRejectNegativeCheckpoint() {
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> client.fetchChanges(-1L, 100)
+        );
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {-1, 0, 101})
+    void shouldRejectInvalidPageSize(int limit) {
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> client.fetchChanges(0L, limit)
+        );
+    }
+
+    @Test
+    void shouldPropagateIncrementalExtractionFailure() {
+        expectChangesGet(105L, 50)
+                .andRespond(
+                        withStatus(HttpStatus.INTERNAL_SERVER_ERROR)
+                );
+
+        var exception = assertThrows(
+                RestClientResponseException.class,
+                () -> client.fetchChanges(105L, 50)
+        );
+
+        assertEquals(
+                HttpStatus.INTERNAL_SERVER_ERROR,
+                exception.getStatusCode()
+        );
+    }
+
+
     private ResponseActions expectGet() {
         return server.expect(
                         requestTo(BASE_URL + "/api/production-orders")
+                )
+                .andExpect(method(HttpMethod.GET))
+                .andExpect(header(
+                        HttpHeaders.ACCEPT,
+                        MediaType.APPLICATION_JSON_VALUE
+                ));
+    }
+
+    private ResponseActions expectChangesGet(long after, int limit) {
+        return server.expect(
+                        requestTo(
+                                BASE_URL
+                                        + "/api/production-order-changes"
+                                        + "?after=" + after
+                                        + "&limit=" + limit
+                        )
                 )
                 .andExpect(method(HttpMethod.GET))
                 .andExpect(header(

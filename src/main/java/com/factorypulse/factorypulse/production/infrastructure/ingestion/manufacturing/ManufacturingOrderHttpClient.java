@@ -8,6 +8,8 @@ import java.util.Objects;
 
 public final class ManufacturingOrderHttpClient {
 
+    private static final int MAX_PAGE_SIZE = 100;
+
     private final RestClient restClient;
 
     public ManufacturingOrderHttpClient(RestClient restClient) {
@@ -15,8 +17,40 @@ public final class ManufacturingOrderHttpClient {
     }
 
     public String fetchOrders() {
-        var response = restClient.get()
-                .uri("/api/production-orders")
+        return fetch(
+                restClient.get()
+                        .uri("/api/production-orders")
+        );
+    }
+
+    public String fetchChanges(long after, int limit) {
+
+        if (after < 0) {
+            throw new IllegalArgumentException(
+                    "Change sequence cannot be negative"
+            );
+        }
+
+        if (limit < 1 || limit > MAX_PAGE_SIZE) {
+            throw new IllegalArgumentException(
+                    "Page size must be between 1 and " + MAX_PAGE_SIZE
+            );
+        }
+
+        return fetch(
+                restClient.get()
+                        .uri(uriBuilder -> uriBuilder
+                                .path("/api/production-order-changes")
+                                .queryParam("after", after)
+                                .queryParam("limit", limit)
+                                .build())
+        );
+    }
+
+    private String fetch(
+            RestClient.RequestHeadersSpec<?> request
+    ) {
+        var response = request
                 .accept(MediaType.APPLICATION_JSON)
                 .retrieve()
                 .toEntity(String.class);

@@ -309,15 +309,11 @@ class ManufacturingOrderChangePageProcessorTest {
     }
 
     private ManufacturingOrderDto order(String orderNumber) {
-        return new ManufacturingOrderDto(
-                orderNumber,
-                "ENGINE-X100",
-                10,
-                "2027-01-15",
-                "normal",
-                "planned",
-                1L,
-                "2026-12-10T10:00:00Z"
-        );
+        return new ManufacturingOrderDtoBuilder()
+                .orderNumber(orderNumber)
+                .units(10)
+                .urgency("normal")
+                .lastModified("2026-12-10T10:00:00Z")
+                .build();
     }
 }

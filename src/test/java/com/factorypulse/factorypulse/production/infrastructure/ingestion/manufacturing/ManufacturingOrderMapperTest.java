@@ -19,7 +19,9 @@ class ManufacturingOrderMapperTest {
 
     @Test
     void shouldMapValidManufacturingOrder() {
-        var result = mapper.map(new Fixture().build());
+        var dto = new ManufacturingOrderDtoBuilder().build();
+
+        var result = mapper.map(dto);
 
         var expected = new ProductionOrder(
                 new ProductionOrderId("PO-1042"),
@@ -37,14 +39,14 @@ class ManufacturingOrderMapperTest {
 
     @Test
     void shouldNormalizeIdentifiersAndEnumValues() {
-        var fixture = new Fixture();
+        var dto = new ManufacturingOrderDtoBuilder()
+                .orderNumber("  PO-1042  ")
+                .productCode("  ENGINE-X100  ")
+                .urgency("  HiGh  ")
+                .state("  planned  ")
+                .build();
 
-        fixture.orderNumber = "  PO-1042  ";
-        fixture.productCode = "  ENGINE-X100  ";
-        fixture.urgency = "  HiGh  ";
-        fixture.state = "  planned  ";
-
-        var result = mapper.map(fixture.build());
+        var result = mapper.map(dto);
 
         assertEquals("PO-1042", result.id().value());
         assertEquals("ENGINE-X100", result.productId().value());
@@ -54,112 +56,113 @@ class ManufacturingOrderMapperTest {
 
     @Test
     void shouldRejectMissingQuantity() {
-        var fixture = new Fixture();
-        fixture.units = null;
+        var dto = new ManufacturingOrderDtoBuilder()
+                .units(null)
+                .build();
 
-        assertThrows(IllegalArgumentException.class, () ->
-                mapper.map(fixture.build())
-        );
+        assertThrows(IllegalArgumentException.class,
+                () -> mapper.map(dto));
     }
 
     @Test
     void shouldRejectMissingRevision() {
-        var fixture = new Fixture();
-        fixture.revision = null;
+        var dto = new ManufacturingOrderDtoBuilder()
+                .revision(null)
+                .build();
 
-        assertThrows(IllegalArgumentException.class, () ->
-                mapper.map(fixture.build())
-        );
+        assertThrows(IllegalArgumentException.class,
+                () -> mapper.map(dto));
     }
 
     @Test
     void shouldRejectInvalidDateFormat() {
-        var fixture = new Fixture();
-        fixture.scheduledStart = "15/01/2027";
+        var dto = new ManufacturingOrderDtoBuilder()
+                .scheduledStart("15/01/2027")
+                .build();
 
-        assertThrows(IllegalArgumentException.class, () ->
-                mapper.map(fixture.build())
-        );
+        assertThrows(IllegalArgumentException.class,
+                () -> mapper.map(dto));
     }
 
     @Test
     void shouldRejectInvalidTimestamp() {
-        var fixture = new Fixture();
-        fixture.lastModified = "not-a-timestamp";
+        var dto = new ManufacturingOrderDtoBuilder()
+                .lastModified("not-a-timestamp")
+                .build();
 
-        assertThrows(IllegalArgumentException.class, () ->
-                mapper.map(fixture.build())
-        );
+        assertThrows(IllegalArgumentException.class,
+                () -> mapper.map(dto));
     }
 
     @Test
     void shouldRejectUnknownPriority() {
-        var fixture = new Fixture();
-        fixture.urgency = "URGENT";
+        var dto = new ManufacturingOrderDtoBuilder()
+                .urgency("URGENT")
+                .build();
 
-        assertThrows(IllegalArgumentException.class, () ->
-                mapper.map(fixture.build())
-        );
+        assertThrows(IllegalArgumentException.class,
+                () -> mapper.map(dto));
     }
 
     @Test
     void shouldRejectUnknownStatus() {
-        var fixture = new Fixture();
-        fixture.state = "UNKNOWN";
+        var dto = new ManufacturingOrderDtoBuilder()
+                .state("UNKNOWN")
+                .build();
 
-        assertThrows(IllegalArgumentException.class, () ->
-                mapper.map(fixture.build())
-        );
+        assertThrows(IllegalArgumentException.class,
+                () -> mapper.map(dto));
     }
 
     @ParameterizedTest
     @ValueSource(ints = {-1, 0})
     void shouldRejectNonPositiveQuantity(int quantity) {
-        var fixture = new Fixture();
-        fixture.units = quantity;
+        var dto = new ManufacturingOrderDtoBuilder()
+                .units(quantity)
+                .build();
 
-        assertThrows(IllegalArgumentException.class, () ->
-                mapper.map(fixture.build())
-        );
+        assertThrows(IllegalArgumentException.class,
+                () -> mapper.map(dto));
     }
 
     @ParameterizedTest
     @ValueSource(longs = {-1L, 0L})
     void shouldRejectNonPositiveRevision(long revision) {
-        var fixture = new Fixture();
-        fixture.revision = revision;
+        var dto = new ManufacturingOrderDtoBuilder()
+                .revision(revision)
+                .build();
 
-        assertThrows(IllegalArgumentException.class, () ->
-                mapper.map(fixture.build())
-        );
+        assertThrows(IllegalArgumentException.class,
+                () -> mapper.map(dto));
     }
 
     @Test
     void shouldRejectBlankOrderNumber() {
-        var fixture = new Fixture();
-        fixture.orderNumber = " ";
+        var dto = new ManufacturingOrderDtoBuilder()
+                .orderNumber(" ")
+                .build();
 
-        assertThrows(IllegalArgumentException.class, () ->
-                mapper.map(fixture.build())
-        );
+        assertThrows(IllegalArgumentException.class,
+                () -> mapper.map(dto));
     }
 
     @Test
     void shouldRejectBlankProductCode() {
-        var fixture = new Fixture();
-        fixture.productCode = " ";
+        var dto = new ManufacturingOrderDtoBuilder()
+                .productCode(" ")
+                .build();
 
-        assertThrows(IllegalArgumentException.class, () ->
-                mapper.map(fixture.build())
-        );
+        assertThrows(IllegalArgumentException.class,
+                () -> mapper.map(dto));
     }
 
     @Test
     void shouldNormalizeTimestampToMicroseconds() {
-        var fixture = new Fixture();
-        fixture.lastModified = "2026-12-09T14:00:00.123456789Z";
+        var dto = new ManufacturingOrderDtoBuilder()
+                .lastModified("2026-12-09T14:00:00.123456789Z")
+                .build();
 
-        var result = mapper.map(fixture.build());
+        var result = mapper.map(dto);
 
         assertEquals(
                 Instant.parse("2026-12-09T14:00:00.123456Z"),
@@ -169,33 +172,7 @@ class ManufacturingOrderMapperTest {
 
     @Test
     void shouldRejectNullDto() {
-        assertThrows(NullPointerException.class, () ->
-                mapper.map(null)
-        );
-    }
-
-    private static final class Fixture {
-
-        private String orderNumber = "PO-1042";
-        private String productCode = "ENGINE-X100";
-        private Integer units = 5;
-        private String scheduledStart = "2027-01-15";
-        private String urgency = "high";
-        private String state = "planned";
-        private Long revision = 1L;
-        private String lastModified = "2026-12-09T14:00:00Z";
-
-        private ManufacturingOrderDto build() {
-            return new ManufacturingOrderDto(
-                    orderNumber,
-                    productCode,
-                    units,
-                    scheduledStart,
-                    urgency,
-                    state,
-                    revision,
-                    lastModified
-            );
-        }
+        assertThrows(NullPointerException.class,
+                () -> mapper.map(null));
     }
 }

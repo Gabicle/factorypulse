@@ -100,15 +100,8 @@ class ManufacturingOrderIngestionCoordinatorTest {
     }
 
     private ManufacturingOrderDto manufacturingOrder(Integer quantity) {
-        return new ManufacturingOrderDto(
-                "PO-1042",
-                "ENGINE-X100",
-                quantity,
-                "2027-01-15",
-                "high",
-                "planned",
-                1L,
-                "2026-12-09T14:00:00Z"
-        );
+        return new ManufacturingOrderDtoBuilder()
+                .units(quantity)
+                .build();
     }
 }

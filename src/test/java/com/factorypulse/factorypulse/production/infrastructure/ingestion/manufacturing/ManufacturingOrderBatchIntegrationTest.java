@@ -172,16 +172,13 @@ class ManufacturingOrderBatchIntegrationTest {
             String orderNumber,
             int quantity
     ) {
-        return new ManufacturingOrderDto(
-                orderNumber,
-                "ENGINE-X100",
-                quantity,
-                "2027-01-15",
-                "NORMAL",
-                "PLANNED",
-                1L,
-                "2026-12-08T10:00:00Z"
-        );
+        return new ManufacturingOrderDtoBuilder()
+                .orderNumber(orderNumber)
+                .units(quantity)
+                .urgency("NORMAL")
+                .state("PLANNED")
+                .lastModified("2026-12-08T10:00:00Z")
+                .build();
     }
 
     private long countOrders() {

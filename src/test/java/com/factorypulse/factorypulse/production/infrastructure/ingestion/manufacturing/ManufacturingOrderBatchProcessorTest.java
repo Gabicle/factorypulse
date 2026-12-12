@@ -144,16 +144,13 @@ class ManufacturingOrderBatchProcessorTest {
     void shouldProcessMixedDecodingAndIngestionOutcomes() {
         var first = dto("PO-1001");
 
-        var invalidDomain = new ManufacturingOrderDto(
-                "PO-1003",
-                "ENGINE-X100",
-                -5,
-                "2027-01-15",
-                "NORMAL",
-                "PLANNED",
-                1L,
-                "2026-12-08T10:00:00Z"
-        );
+        var invalidDomain = new ManufacturingOrderDtoBuilder()
+                .orderNumber("PO-1003")
+                .units(-5)
+                .urgency("NORMAL")
+                .state("PLANNED")
+                .lastModified("2026-12-08T10:00:00Z")
+                .build();
 
         var fourth = dto("PO-1004");
 
@@ -285,15 +282,12 @@ class ManufacturingOrderBatchProcessorTest {
     }
 
     private ManufacturingOrderDto dto(String orderNumber) {
-        return new ManufacturingOrderDto(
-                orderNumber,
-                "ENGINE-X100",
-                10,
-                "2027-01-15",
-                "NORMAL",
-                "PLANNED",
-                1L,
-                "2026-12-08T10:00:00Z"
-        );
+        return new ManufacturingOrderDtoBuilder()
+                .orderNumber(orderNumber)
+                .units(10)
+                .urgency("NORMAL")
+                .state("PLANNED")
+                .lastModified("2026-12-08T10:00:00Z")
+                .build();
     }
 }

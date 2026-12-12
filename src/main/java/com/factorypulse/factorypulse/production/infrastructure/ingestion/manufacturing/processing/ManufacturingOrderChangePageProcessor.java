@@ -1,5 +1,7 @@
-package com.factorypulse.factorypulse.production.infrastructure.ingestion.manufacturing;
+package com.factorypulse.factorypulse.production.infrastructure.ingestion.manufacturing.processing;
 
+import com.factorypulse.factorypulse.production.infrastructure.ingestion.manufacturing.ManufacturingOrderBatchResult;
+import com.factorypulse.factorypulse.production.infrastructure.ingestion.manufacturing.decoding.ManufacturingOrderChangePage;
 import com.factorypulse.factorypulse.shared.ingestion.IngestionFeedKey;
 import com.factorypulse.factorypulse.shared.ingestion.IngestionRejection;
 import com.factorypulse.factorypulse.shared.ingestion.IngestionRejectionCategory;

@@ -1,5 +1,7 @@
 package com.factorypulse.factorypulse.production.infrastructure.ingestion.manufacturing;
 
+import com.factorypulse.factorypulse.production.infrastructure.ingestion.manufacturing.decoding.ManufacturingOrderJsonDecoder;
+import com.factorypulse.factorypulse.production.infrastructure.ingestion.manufacturing.processing.ManufacturingOrderBatchProcessor;
 import org.springframework.stereotype.Service;
 
 import java.util.Objects;

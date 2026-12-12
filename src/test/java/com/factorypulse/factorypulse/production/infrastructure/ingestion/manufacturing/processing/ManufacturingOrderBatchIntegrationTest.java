@@ -1,9 +1,12 @@
-package com.factorypulse.factorypulse.production.infrastructure.ingestion.manufacturing;
+package com.factorypulse.factorypulse.production.infrastructure.ingestion.manufacturing.processing;
 
 import com.factorypulse.factorypulse.PostgresTestConfiguration;
 import com.factorypulse.factorypulse.production.application.port.ProductionOrderRepository;
 import com.factorypulse.factorypulse.production.domain.ProductionOrderId;
 
+import com.factorypulse.factorypulse.production.infrastructure.ingestion.manufacturing.ManufacturingOrderBatchResult;
+import com.factorypulse.factorypulse.production.infrastructure.ingestion.manufacturing.fixtures.ManufacturingOrderDtoBuilder;
+import com.factorypulse.factorypulse.production.infrastructure.ingestion.manufacturing.decoding.ManufacturingOrderDto;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;

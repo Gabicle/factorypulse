@@ -1,4 +1,4 @@
-package com.factorypulse.factorypulse.production.infrastructure.ingestion.manufacturing;
+package com.factorypulse.factorypulse.production.infrastructure.ingestion.manufacturing.decoding;
 
 import org.springframework.stereotype.Component;
 import tools.jackson.core.exc.InputCoercionException;

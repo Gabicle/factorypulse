@@ -1,6 +1,7 @@
-package com.factorypulse.factorypulse.production.infrastructure.ingestion.manufacturing;
+package com.factorypulse.factorypulse.production.infrastructure.ingestion.manufacturing.processing;
 
 import com.factorypulse.factorypulse.production.domain.*;
+import com.factorypulse.factorypulse.production.infrastructure.ingestion.manufacturing.fixtures.ManufacturingOrderDtoBuilder;
 import com.factorypulse.factorypulse.shared.domain.ProductId;
 
 import org.junit.jupiter.api.Test;

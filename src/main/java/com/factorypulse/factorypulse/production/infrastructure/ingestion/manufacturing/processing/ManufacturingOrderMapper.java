@@ -1,10 +1,11 @@
-package com.factorypulse.factorypulse.production.infrastructure.ingestion.manufacturing;
+package com.factorypulse.factorypulse.production.infrastructure.ingestion.manufacturing.processing;
 
 
 import com.factorypulse.factorypulse.production.domain.Priority;
 import com.factorypulse.factorypulse.production.domain.ProductionOrder;
 import com.factorypulse.factorypulse.production.domain.ProductionOrderId;
 import com.factorypulse.factorypulse.production.domain.ProductionOrderStatus;
+import com.factorypulse.factorypulse.production.infrastructure.ingestion.manufacturing.decoding.ManufacturingOrderDto;
 import com.factorypulse.factorypulse.shared.domain.ProductId;
 import org.springframework.stereotype.Component;
 

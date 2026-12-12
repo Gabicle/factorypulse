@@ -1,4 +1,4 @@
-package com.factorypulse.factorypulse.production.infrastructure.ingestion.manufacturing;
+package com.factorypulse.factorypulse.production.infrastructure.ingestion.manufacturing.processing;
 
 import com.factorypulse.factorypulse.production.application.port.ProductionOrderWriteOutcome;
 import com.factorypulse.factorypulse.production.domain.ProductionOrderId;

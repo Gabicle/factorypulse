@@ -1,6 +1,8 @@
-package com.factorypulse.factorypulse.production.infrastructure.ingestion.manufacturing;
+package com.factorypulse.factorypulse.production.infrastructure.ingestion.manufacturing.fixtures;
 
-final class ManufacturingOrderDtoBuilder {
+import com.factorypulse.factorypulse.production.infrastructure.ingestion.manufacturing.decoding.ManufacturingOrderDto;
+
+public final class ManufacturingOrderDtoBuilder {
 
     private String orderNumber = "PO-1042";
     private String productCode = "ENGINE-X100";
@@ -11,47 +13,47 @@ final class ManufacturingOrderDtoBuilder {
     private Long revision = 1L;
     private String lastModified = "2026-12-09T14:00:00Z";
 
-    ManufacturingOrderDtoBuilder orderNumber(String orderNumber) {
+     public ManufacturingOrderDtoBuilder orderNumber(String orderNumber) {
         this.orderNumber = orderNumber;
         return this;
     }
 
-    ManufacturingOrderDtoBuilder productCode(String productCode) {
+     public ManufacturingOrderDtoBuilder productCode(String productCode) {
         this.productCode = productCode;
         return this;
     }
 
-    ManufacturingOrderDtoBuilder units(Integer units) {
+     public ManufacturingOrderDtoBuilder units(Integer units) {
         this.units = units;
         return this;
     }
 
-    ManufacturingOrderDtoBuilder scheduledStart(String scheduledStart) {
+     public ManufacturingOrderDtoBuilder scheduledStart(String scheduledStart) {
         this.scheduledStart = scheduledStart;
         return this;
     }
 
-    ManufacturingOrderDtoBuilder urgency(String urgency) {
+     public ManufacturingOrderDtoBuilder urgency(String urgency) {
         this.urgency = urgency;
         return this;
     }
 
-    ManufacturingOrderDtoBuilder state(String state) {
+     public ManufacturingOrderDtoBuilder state(String state) {
         this.state = state;
         return this;
     }
 
-    ManufacturingOrderDtoBuilder revision(Long revision) {
+     public ManufacturingOrderDtoBuilder revision(Long revision) {
         this.revision = revision;
         return this;
     }
 
-    ManufacturingOrderDtoBuilder lastModified(String lastModified) {
+     public ManufacturingOrderDtoBuilder lastModified(String lastModified) {
         this.lastModified = lastModified;
         return this;
     }
 
-    ManufacturingOrderDto build() {
+    public ManufacturingOrderDto build() {
         return new ManufacturingOrderDto(
                 orderNumber,
                 productCode,

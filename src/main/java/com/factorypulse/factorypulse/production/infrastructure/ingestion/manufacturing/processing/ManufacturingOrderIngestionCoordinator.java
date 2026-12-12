@@ -1,7 +1,8 @@
-package com.factorypulse.factorypulse.production.infrastructure.ingestion.manufacturing;
+package com.factorypulse.factorypulse.production.infrastructure.ingestion.manufacturing.processing;
 
 import com.factorypulse.factorypulse.production.application.port.ProductionOrderRepository;
 import com.factorypulse.factorypulse.production.domain.ProductionOrder;
+import com.factorypulse.factorypulse.production.infrastructure.ingestion.manufacturing.decoding.ManufacturingOrderDto;
 import org.springframework.stereotype.Service;
 
 import java.util.Objects;

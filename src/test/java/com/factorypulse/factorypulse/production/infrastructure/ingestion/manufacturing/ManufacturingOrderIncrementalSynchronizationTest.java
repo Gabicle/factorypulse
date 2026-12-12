@@ -1,5 +1,11 @@
 package com.factorypulse.factorypulse.production.infrastructure.ingestion.manufacturing;
 
+import com.factorypulse.factorypulse.production.infrastructure.ingestion.manufacturing.decoding.ManufacturingOrderChange;
+import com.factorypulse.factorypulse.production.infrastructure.ingestion.manufacturing.decoding.ManufacturingOrderChangePage;
+import com.factorypulse.factorypulse.production.infrastructure.ingestion.manufacturing.decoding.ManufacturingOrderChangePageDecoder;
+import com.factorypulse.factorypulse.production.infrastructure.ingestion.manufacturing.decoding.ManufacturingOrderDecodingResult;
+import com.factorypulse.factorypulse.production.infrastructure.ingestion.manufacturing.fixtures.ManufacturingOrderDtoBuilder;
+import com.factorypulse.factorypulse.production.infrastructure.ingestion.manufacturing.processing.ManufacturingOrderChangePageProcessor;
 import com.factorypulse.factorypulse.shared.ingestion.IngestionCheckpoint;
 import com.factorypulse.factorypulse.shared.ingestion.IngestionCheckpointRepository;
 import com.factorypulse.factorypulse.shared.ingestion.IngestionFeedKey;

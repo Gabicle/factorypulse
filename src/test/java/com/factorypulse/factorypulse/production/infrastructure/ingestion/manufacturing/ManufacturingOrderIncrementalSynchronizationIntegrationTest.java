@@ -3,6 +3,10 @@ package com.factorypulse.factorypulse.production.infrastructure.ingestion.manufa
 import com.factorypulse.factorypulse.PostgresTestConfiguration;
 import com.factorypulse.factorypulse.production.application.port.ProductionOrderRepository;
 import com.factorypulse.factorypulse.production.domain.ProductionOrderId;
+import com.factorypulse.factorypulse.production.infrastructure.ingestion.manufacturing.decoding.ManufacturingOrderChangePageDecoder;
+import com.factorypulse.factorypulse.production.infrastructure.ingestion.manufacturing.decoding.ManufacturingOrderJsonDecoder;
+import com.factorypulse.factorypulse.production.infrastructure.ingestion.manufacturing.processing.ManufacturingOrderChangePageProcessor;
+import com.factorypulse.factorypulse.production.infrastructure.ingestion.manufacturing.processing.ManufacturingOrderIngestionCoordinator;
 import com.factorypulse.factorypulse.shared.ingestion.IngestionCheckpoint;
 import com.factorypulse.factorypulse.shared.ingestion.IngestionCheckpointRepository;
 import com.factorypulse.factorypulse.shared.ingestion.IngestionFeedKey;

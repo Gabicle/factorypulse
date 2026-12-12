@@ -1,4 +1,4 @@
-package com.factorypulse.factorypulse.production.infrastructure.ingestion.manufacturing;
+package com.factorypulse.factorypulse.production.infrastructure.ingestion.manufacturing.decoding;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
 

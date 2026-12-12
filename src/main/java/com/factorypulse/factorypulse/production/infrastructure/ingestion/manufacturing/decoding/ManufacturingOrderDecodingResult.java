@@ -1,4 +1,4 @@
-package com.factorypulse.factorypulse.production.infrastructure.ingestion.manufacturing;
+package com.factorypulse.factorypulse.production.infrastructure.ingestion.manufacturing.decoding;
 
 public sealed interface ManufacturingOrderDecodingResult
         permits ManufacturingOrderDecodingResult.Decoded,

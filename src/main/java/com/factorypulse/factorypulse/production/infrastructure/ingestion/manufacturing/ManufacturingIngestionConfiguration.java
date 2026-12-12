@@ -1,5 +1,7 @@
 package com.factorypulse.factorypulse.production.infrastructure.ingestion.manufacturing;
 
+import com.factorypulse.factorypulse.production.infrastructure.ingestion.manufacturing.decoding.ManufacturingOrderChangePageDecoder;
+import com.factorypulse.factorypulse.production.infrastructure.ingestion.manufacturing.processing.ManufacturingOrderChangePageProcessor;
 import com.factorypulse.factorypulse.shared.ingestion.IngestionCheckpointRepository;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;

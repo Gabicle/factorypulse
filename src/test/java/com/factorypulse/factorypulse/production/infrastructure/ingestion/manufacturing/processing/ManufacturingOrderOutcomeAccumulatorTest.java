@@ -1,6 +1,7 @@
-package com.factorypulse.factorypulse.production.infrastructure.ingestion.manufacturing;
+package com.factorypulse.factorypulse.production.infrastructure.ingestion.manufacturing.processing;
 
 import com.factorypulse.factorypulse.production.domain.ProductionOrderId;
+import com.factorypulse.factorypulse.production.infrastructure.ingestion.manufacturing.ManufacturingOrderBatchResult;
 import org.junit.jupiter.api.Test;
 
 import static com.factorypulse.factorypulse.production.application.port.ProductionOrderWriteOutcome.*;

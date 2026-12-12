@@ -45,11 +45,7 @@ public record ManufacturingProperties(
 
             sourceKey = new IngestionFeedKey(sourceKey).value();
 
-            if (pageSize < 1 || pageSize > 100) {
-                throw new IllegalArgumentException(
-                        "Page size must be between 1 and 100"
-                );
-            }
+            ManufacturingPagination.validatePageSize(pageSize);
         }
     }
 

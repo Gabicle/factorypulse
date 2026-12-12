@@ -2,7 +2,10 @@ package com.factorypulse.factorypulse.production.infrastructure.ingestion.manufa
 
 import com.factorypulse.factorypulse.shared.ingestion.IngestionCheckpointRepository;
 import com.factorypulse.factorypulse.shared.ingestion.IngestionFeedKey;
+
 import java.util.Objects;
+
+import static com.factorypulse.factorypulse.production.infrastructure.ingestion.manufacturing.ManufacturingPagination.validatePageSize;
 
 public final class ManufacturingOrderIncrementalSynchronization {
 
@@ -28,12 +31,7 @@ public final class ManufacturingOrderIncrementalSynchronization {
         this.checkpointRepository = Objects.requireNonNull(checkpointRepository);
         this.feedKey = new IngestionFeedKey(sourceKey);
 
-
-        if (pageSize < 1 || pageSize > 100) {
-            throw new IllegalArgumentException(
-                    "Page size must be between 1 and 100"
-            );
-        }
+        validatePageSize(pageSize);
 
         this.pageSize = pageSize;
     }

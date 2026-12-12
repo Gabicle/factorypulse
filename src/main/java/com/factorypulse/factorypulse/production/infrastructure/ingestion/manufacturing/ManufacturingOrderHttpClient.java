@@ -6,9 +6,9 @@ import org.springframework.web.client.RestClientException;
 
 import java.util.Objects;
 
-public final class ManufacturingOrderHttpClient {
+import static com.factorypulse.factorypulse.production.infrastructure.ingestion.manufacturing.ManufacturingPagination.validatePageSize;
 
-    private static final int MAX_PAGE_SIZE = 100;
+public final class ManufacturingOrderHttpClient {
 
     private final RestClient restClient;
 
@@ -31,11 +31,7 @@ public final class ManufacturingOrderHttpClient {
             );
         }
 
-        if (limit < 1 || limit > MAX_PAGE_SIZE) {
-            throw new IllegalArgumentException(
-                    "Page size must be between 1 and " + MAX_PAGE_SIZE
-            );
-        }
+        validatePageSize(limit);
 
         return fetch(
                 restClient.get()

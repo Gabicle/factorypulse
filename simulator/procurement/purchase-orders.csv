@@ -1,0 +1,4 @@
+purchase_order_id,supplier_id,component_id,ordered_quantity,received_quantity,expected_delivery_date,status,source_version,source_updated_at
+PUR-1001,SUP-001,BR-208,500,0,2027-01-15,OPEN,1,2026-12-12T10:00:00Z
+PUR-1002,SUP-002,BL-100,300,100,2027-01-12,PARTIALLY_RECEIVED,1,2026-12-12T10:00:00Z
+PUR-1003,SUP-003,SH-300,200,0,2027-01-20,CANCELLED,1,2026-12-12T10:00:00Z

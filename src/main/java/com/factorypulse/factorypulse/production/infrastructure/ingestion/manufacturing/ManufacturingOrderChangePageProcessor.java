@@ -7,6 +7,8 @@ import com.factorypulse.factorypulse.shared.ingestion.IngestionRejectionReposito
 
 import java.util.Objects;
 
+import static com.factorypulse.factorypulse.production.application.port.ProductionOrderWriteOutcome.CONFLICT;
+
 public final class ManufacturingOrderChangePageProcessor {
 
     private final ManufacturingOrderIngestionCoordinator coordinator;
@@ -27,73 +29,51 @@ public final class ManufacturingOrderChangePageProcessor {
         Objects.requireNonNull(feedKey, "Feed key must not be null");
         Objects.requireNonNull(page, "Page must not be null");
 
-        int applied = 0;
-        int stale = 0;
-        int duplicate = 0;
-        int conflict = 0;
-        int invalid = 0;
+        var accumulator = new ManufacturingOrderOutcomeAccumulator();
 
         for (var change : page.changes()) {
-            var result = ingest(change.result());
+            var result = ManufacturingOrderRecordIngestion.ingest(
+                    coordinator,
+                    change.result()
+            );
 
-            switch (result) {
-                case ManufacturingOrderIngestionResult.Processed processed -> {
-                    switch (processed.outcome()) {
-                        case APPLIED -> applied++;
-                        case STALE -> stale++;
-                        case DUPLICATE -> duplicate++;
+            recordRejection(feedKey, change.sequence(), result);
 
-                        case CONFLICT -> {
-                            rejectionRepository.record(
-                                    new IngestionRejection(
-                                            feedKey,
-                                            change.sequence(),
-                                            processed.orderId().value(),
-                                            IngestionRejectionCategory.CONFLICT,
-                                            "Same source version with different content"
-                                    )
-                            );
+            accumulator.accept(result);
+        }
 
-                            conflict++;
-                        }
-                    }
-                }
+        return accumulator.toBatchResult();
+    }
 
-                case ManufacturingOrderIngestionResult.Invalid rejected -> {
+    private void recordRejection(
+            IngestionFeedKey feedKey,
+            long sequence,
+            ManufacturingOrderIngestionResult result
+    ) {
+        switch (result) {
+            case ManufacturingOrderIngestionResult.Processed processed -> {
+                if (processed.outcome() == CONFLICT) {
                     rejectionRepository.record(
                             new IngestionRejection(
                                     feedKey,
-                                    change.sequence(),
-                                    rejected.sourceOrderNumber(),
-                                    IngestionRejectionCategory.INVALID,
-                                    rejected.reason()
+                                    sequence,
+                                    processed.orderId().value(),
+                                    IngestionRejectionCategory.CONFLICT,
+                                    "Same source version with different content"
                             )
                     );
-
-                    invalid++;
                 }
             }
-        }
 
-        return new ManufacturingOrderBatchResult(
-                applied,
-                stale,
-                duplicate,
-                conflict,
-                invalid
-        );
-    }
-
-    private ManufacturingOrderIngestionResult ingest(
-            ManufacturingOrderDecodingResult result
-    ) {
-        return switch (result) {
-            case ManufacturingOrderDecodingResult.Decoded decoded -> coordinator.ingest(decoded.order());
-
-            case ManufacturingOrderDecodingResult.Invalid invalid -> new ManufacturingOrderIngestionResult.Invalid(
-                    invalid.sourceOrderNumber(),
-                    "JSON decoding failed: " + invalid.reason()
+            case ManufacturingOrderIngestionResult.Invalid rejected -> rejectionRepository.record(
+                    new IngestionRejection(
+                            feedKey,
+                            sequence,
+                            rejected.sourceOrderNumber(),
+                            IngestionRejectionCategory.INVALID,
+                            rejected.reason()
+                    )
             );
-        };
+        }
     }
 }

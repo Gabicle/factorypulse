@@ -54,4 +54,16 @@ class IngestionFeedKeyTest {
                 new IngestionFeedKey(null)
         );
     }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "\0",
+            "manufacturer-a\0",
+            "manufacturer\0-a"
+    })
+    void shouldRejectFeedKeyContainingNul(String value) {
+        assertThrows(IllegalArgumentException.class, () ->
+                new IngestionFeedKey(value)
+        );
+    }
 }

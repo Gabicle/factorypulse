@@ -41,4 +41,12 @@ class ProductionOrderIdTest {
 
         assertNotEquals(first, second);
     }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"\0", "PO-1042\0", "PO-10\0" + "42"})
+    void shouldRejectIdentifierContainingNul(String value) {
+        assertThrows(IllegalArgumentException.class, () ->
+                new ProductionOrderId(value)
+        );
+    }
 }

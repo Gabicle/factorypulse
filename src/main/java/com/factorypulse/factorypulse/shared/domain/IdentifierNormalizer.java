@@ -12,6 +12,12 @@ public final class IdentifierNormalizer {
             );
         }
 
+        if (value.indexOf('\0') >= 0) {
+            throw new IllegalArgumentException(
+                    fieldName + " must not contain NUL characters"
+            );
+        }
+
         return value.strip();
     }
 }

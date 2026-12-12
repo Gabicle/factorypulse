@@ -15,5 +15,11 @@ public record IngestionFeedKey(String value) {
                     "Feed key must not be blank"
             );
         }
+
+        if (value.indexOf('\0') >= 0) {
+            throw new IllegalArgumentException(
+                    "Feed key must not contain NUL characters"
+            );
+        }
     }
 }

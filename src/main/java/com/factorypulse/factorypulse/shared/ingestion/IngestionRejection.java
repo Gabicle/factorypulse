@@ -19,7 +19,7 @@ public record IngestionRejection(
         }
 
         if (sourceOrderId != null) {
-            sourceOrderId = sourceOrderId.strip();
+            sourceOrderId = escapeNul(sourceOrderId.strip());
 
             if (sourceOrderId.isEmpty()) {
                 sourceOrderId = null;
@@ -29,12 +29,16 @@ public record IngestionRejection(
         Objects.requireNonNull(category, "Category must not be null");
         Objects.requireNonNull(reason, "Reason must not be null");
 
-        reason = reason.strip();
+        reason = escapeNul(reason.strip());
 
         if (reason.isEmpty()) {
             throw new IllegalArgumentException(
                     "Reason must not be blank"
             );
         }
+    }
+
+    private static String escapeNul(String value) {
+        return value.replace("\0", "\\u0000");
     }
 }

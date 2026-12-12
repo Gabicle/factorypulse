@@ -144,4 +144,33 @@ class IngestionRejectionTest {
                 rejection.category()
         );
     }
+
+    @Test
+    void shouldEscapeNulInSourceOrderId() {
+        var rejection = new IngestionRejection(
+                FEED_KEY,
+                101L,
+                "PO-1042\0",
+                IngestionRejectionCategory.INVALID,
+                "Invalid order identifier"
+        );
+
+        assertEquals("PO-1042\\u0000", rejection.sourceOrderId());
+    }
+
+    @Test
+    void shouldEscapeNulInRejectionReason() {
+        var rejection = new IngestionRejection(
+                FEED_KEY,
+                101L,
+                "PO-1042",
+                IngestionRejectionCategory.INVALID,
+                "Unexpected character: \0"
+        );
+
+        assertEquals(
+                "Unexpected character: \\u0000",
+                rejection.reason()
+        );
+    }
 }

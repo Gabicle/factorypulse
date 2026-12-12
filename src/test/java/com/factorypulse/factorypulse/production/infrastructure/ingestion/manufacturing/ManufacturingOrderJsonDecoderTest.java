@@ -186,18 +186,58 @@ class ManufacturingOrderJsonDecoderTest {
                 () -> results.add(results.getFirst()));
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"\"10\"", "10.7", "10.0", "true", "{}", "[]"})
+    void shouldRejectNonIntegerQuantity(String value) {
+        var results = decoder.decode(
+                "[" + jsonRecord("PO-1001", value) + "]"
+        );
+
+        var invalid = assertInstanceOf(
+                ManufacturingOrderDecodingResult.Invalid.class,
+                results.getFirst()
+        );
+
+        assertEquals("PO-1001", invalid.sourceOrderNumber());
+        assertEquals("units must be a JSON integer", invalid.reason());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"\"1\"", "1.5", "1.0", "true", "{}", "[]"})
+    void shouldRejectNonIntegerRevision(String value) {
+        var results = decoder.decode(
+                "[" + jsonRecord("PO-1001", "10", value) + "]"
+        );
+
+        var invalid = assertInstanceOf(
+                ManufacturingOrderDecodingResult.Invalid.class,
+                results.getFirst()
+        );
+
+        assertEquals("PO-1001", invalid.sourceOrderNumber());
+        assertEquals("revision must be a JSON integer", invalid.reason());
+    }
+
     private String jsonRecord(String orderNumber, String units) {
+        return jsonRecord(orderNumber, units, "1");
+    }
+
+    private String jsonRecord(
+            String orderNumber,
+            String units,
+            String revision
+    ) {
         return """
-                {
-                    "order_number": "%s",
-                    "product_code": "ENGINE-X100",
-                    "units": %s,
-                    "scheduled_start": "2027-01-15",
-                    "urgency": "HIGH",
-                    "state": "PLANNED",
-                    "revision": 1,
-                    "last_modified": "2026-12-08T10:00:00Z"
-                }
-                """.formatted(orderNumber, units);
+            {
+                "order_number": "%s",
+                "product_code": "ENGINE-X100",
+                "units": %s,
+                "scheduled_start": "2027-01-15",
+                "urgency": "HIGH",
+                "state": "PLANNED",
+                "revision": %s,
+                "last_modified": "2026-12-08T10:00:00Z"
+            }
+            """.formatted(orderNumber, units, revision);
     }
 }

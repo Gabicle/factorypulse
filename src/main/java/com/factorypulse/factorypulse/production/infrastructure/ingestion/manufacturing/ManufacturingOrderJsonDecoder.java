@@ -28,8 +28,7 @@ public final class ManufacturingOrderJsonDecoder {
             );
         }
 
-        List<ManufacturingOrderDecodingResult> results =
-                new ArrayList<>();
+        List<ManufacturingOrderDecodingResult> results = new ArrayList<>();
 
         for (JsonNode node : root) {
             results.add(decodeRecord(node));
@@ -38,8 +37,7 @@ public final class ManufacturingOrderJsonDecoder {
         return List.copyOf(results);
     }
 
-     ManufacturingOrderDecodingResult decodeRecord(JsonNode node) {
-
+    ManufacturingOrderDecodingResult decodeRecord(JsonNode node) {
         if (!node.isObject()) {
             return new ManufacturingOrderDecodingResult.Invalid(
                     null,
@@ -49,6 +47,20 @@ public final class ManufacturingOrderJsonDecoder {
 
         String sourceOrderNumber =
                 node.path("order_number").stringValue(null);
+
+        if (hasInvalidIntegerType(node, "units")) {
+            return new ManufacturingOrderDecodingResult.Invalid(
+                    sourceOrderNumber,
+                    "units must be a JSON integer"
+            );
+        }
+
+        if (hasInvalidIntegerType(node, "revision")) {
+            return new ManufacturingOrderDecodingResult.Invalid(
+                    sourceOrderNumber,
+                    "revision must be a JSON integer"
+            );
+        }
 
         try {
             var order = objectMapper.treeToValue(
@@ -64,5 +76,16 @@ public final class ManufacturingOrderJsonDecoder {
                     exception.getOriginalMessage()
             );
         }
+    }
+
+    private boolean hasInvalidIntegerType(
+            JsonNode record,
+            String fieldName
+    ) {
+        JsonNode value = record.path(fieldName);
+
+        return !value.isMissingNode()
+                && !value.isNull()
+                && !value.isIntegralNumber();
     }
 }

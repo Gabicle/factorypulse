@@ -317,6 +317,55 @@ class ManufacturingOrderIncrementalSynchronizationIntegrationTest {
                 .fetchChanges(0L, PAGE_SIZE);
     }
 
+    @Test
+    void shouldQuarantineIdentifierContainingNulAndContinueProcessing() {
+        when(httpClient.fetchChanges(0L, PAGE_SIZE))
+                .thenReturn(page(
+                        2L,
+                        change(1L, FIRST_ORDER + "\\u0000", 10, 1L),
+                        change(2L, SECOND_ORDER, 20, 1L)
+                ));
+
+        var result = synchronization.synchronize();
+
+        assertEquals(
+                new ManufacturingOrderBatchResult(1, 0, 0, 0, 1),
+                result
+        );
+
+        assertEquals(2L, currentCheckpoint());
+
+        assertTrue(
+                productionOrderRepository
+                        .findById(new ProductionOrderId(FIRST_ORDER))
+                        .isEmpty()
+        );
+
+        var validOrder = productionOrderRepository
+                .findById(new ProductionOrderId(SECOND_ORDER))
+                .orElseThrow();
+
+        assertEquals(20, validOrder.quantity());
+        assertEquals(1L, countRejections());
+
+        var rejection = jdbcClient.sql("""
+                        SELECT sequence, source_order_id, category, reason
+                        FROM ingestion_rejections
+                        WHERE source_key = :sourceKey
+                        """)
+                .param("sourceKey", SOURCE_KEY)
+                .query()
+                .singleRow();
+
+        assertEquals(1L, rejection.get("sequence"));
+        assertEquals(FIRST_ORDER + "\\u0000", rejection.get("source_order_id"));
+        assertEquals("INVALID", rejection.get("category"));
+
+        assertTrue(
+                rejection.get("reason").toString().contains("NUL")
+        );
+    }
+
     private ManufacturingOrderIncrementalSynchronization synchronizationUsing(
             IngestionCheckpointRepository repository
     ) {
@@ -386,4 +435,6 @@ class ManufacturingOrderIncrementalSynchronizationIntegrationTest {
                 revision
         );
     }
+
+
 }

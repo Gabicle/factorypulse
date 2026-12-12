@@ -18,6 +18,8 @@ import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+import java.net.URI;
+
 class ManufacturingOrderHttpClientNetworkTest {
 
     private static final String PATH = "/api/production-orders";
@@ -123,15 +125,24 @@ class ManufacturingOrderHttpClientNetworkTest {
     private ManufacturingOrderHttpClient createClient(
             int readTimeout
     ) {
-        String baseUrl =
-                "http://127.0.0.1:" + server.getAddress().getPort();
+        var properties = new ManufacturingProperties(
+                URI.create(
+                        "http://127.0.0.1:" + server.getAddress().getPort()
+                ),
+                2000,
+                readTimeout,
+                new ManufacturingProperties.Synchronization(
+                        ManufacturingProperties.SynchronizationMode.FULL,
+                        "manufacturer-a",
+                        50
+                )
+        );
 
         return new ManufacturingIngestionConfiguration()
                 .manufacturingOrderHttpClient(
                         RestClient.builder(),
-                        baseUrl,
-                        2000,
-                        readTimeout
+                        properties
                 );
     }
+
 }

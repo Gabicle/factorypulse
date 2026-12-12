@@ -22,6 +22,7 @@ import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 
 import static org.junit.jupiter.api.Assertions.*;
+import java.net.URI;
 
 @SpringBootTest
 @ActiveProfiles("test")
@@ -55,21 +56,28 @@ class ManufacturingOrderSynchronizationIntegrationTest {
                 0
         );
 
-        String baseUrl =
-                "http://127.0.0.1:" + server.getAddress().getPort();
+        var properties = new ManufacturingProperties(
+                URI.create(
+                        "http://127.0.0.1:" + server.getAddress().getPort()
+                ),
+                2000,
+                5000,
+                new ManufacturingProperties.Synchronization(
+                        ManufacturingProperties.SynchronizationMode.FULL,
+                        "manufacturer-a",
+                        50
+                )
+        );
 
         var client = configuration.manufacturingOrderHttpClient(
                 restClientBuilder.clone(),
-                baseUrl,
-                2000,
-                5000
+                properties
         );
 
-        synchronization =
-                new ManufacturingOrderSynchronization(
-                        client,
-                        ingestion
-                );
+        synchronization = new ManufacturingOrderSynchronization(
+                client,
+                ingestion
+        );
     }
 
     @AfterEach

@@ -6,6 +6,7 @@ import com.factorypulse.factorypulse.production.domain.ProductionOrder;
 import com.factorypulse.factorypulse.production.domain.ProductionOrderId;
 import com.factorypulse.factorypulse.production.domain.ProductionOrderStatus;
 import com.factorypulse.factorypulse.shared.domain.ProductId;
+import org.springframework.stereotype.Component;
 
 import java.time.Instant;
 import java.time.LocalDate;
@@ -14,6 +15,7 @@ import java.time.temporal.ChronoUnit;
 import java.util.Locale;
 import java.util.Objects;
 
+@Component
 public final class ManufacturingOrderMapper {
 
     public ProductionOrder map(ManufacturingOrderDto dto) {

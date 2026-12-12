@@ -4,11 +4,13 @@ import com.factorypulse.factorypulse.shared.ingestion.IngestionFeedKey;
 import com.factorypulse.factorypulse.shared.ingestion.IngestionRejection;
 import com.factorypulse.factorypulse.shared.ingestion.IngestionRejectionCategory;
 import com.factorypulse.factorypulse.shared.ingestion.IngestionRejectionRepository;
+import org.springframework.stereotype.Service;
 
 import java.util.Objects;
 
 import static com.factorypulse.factorypulse.production.application.port.ProductionOrderWriteOutcome.CONFLICT;
 
+@Service
 public final class ManufacturingOrderChangePageProcessor {
 
     private final ManufacturingOrderIngestionCoordinator coordinator;

@@ -2,9 +2,11 @@ package com.factorypulse.factorypulse.production.infrastructure.ingestion.manufa
 
 import com.factorypulse.factorypulse.production.application.port.ProductionOrderRepository;
 import com.factorypulse.factorypulse.production.domain.ProductionOrder;
+import org.springframework.stereotype.Service;
 
 import java.util.Objects;
 
+@Service
 public final class ManufacturingOrderIngestionCoordinator {
 
     private final ManufacturingOrderMapper mapper;

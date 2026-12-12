@@ -1,5 +1,6 @@
 package com.factorypulse.factorypulse.production.infrastructure.ingestion.manufacturing;
 
+import org.springframework.stereotype.Component;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
@@ -7,6 +8,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 
+@Component
 public final class ManufacturingOrderChangePageDecoder {
 
     private final ObjectMapper objectMapper;

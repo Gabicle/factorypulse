@@ -1,7 +1,10 @@
 package com.factorypulse.factorypulse.production.infrastructure.ingestion.manufacturing;
 
+import org.springframework.stereotype.Service;
+
 import java.util.Objects;
 
+@Service
 public final class ManufacturingOrderJsonIngestion {
 
     private final ManufacturingOrderJsonDecoder decoder;

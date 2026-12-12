@@ -2,6 +2,7 @@ package com.factorypulse.factorypulse.production.infrastructure.ingestion.manufa
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.stereotype.Service;
 
 import java.util.List;
 import java.util.Objects;
@@ -9,6 +10,7 @@ import java.util.function.Function;
 
 import static com.factorypulse.factorypulse.production.application.port.ProductionOrderWriteOutcome.CONFLICT;
 
+@Service
 public final class ManufacturingOrderBatchProcessor {
 
     private static final Logger log =

@@ -2,7 +2,10 @@ package com.factorypulse.factorypulse.production.infrastructure.ingestion.manufa
 
 import org.junit.jupiter.api.Test;
 
-import static org.junit.jupiter.api.Assertions.*;
+import java.net.URI;
+
+import static com.factorypulse.factorypulse.production.infrastructure.ingestion.manufacturing.ManufacturingProperties.SynchronizationMode.*;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.Mockito.*;
 
 class ManufacturingSynchronizationStrategyTest {
@@ -34,7 +37,7 @@ class ManufacturingSynchronizationStrategyTest {
                         httpClient,
                         ingestion,
                         incremental,
-                        "full"
+                        properties(FULL)
                 );
 
         assertEquals(expected, synchronization.synchronize());
@@ -57,7 +60,7 @@ class ManufacturingSynchronizationStrategyTest {
                         httpClient,
                         ingestion,
                         incremental,
-                        "incremental"
+                        properties(INCREMENTAL)
                 );
 
         assertEquals(expected, synchronization.synchronize());
@@ -67,24 +70,18 @@ class ManufacturingSynchronizationStrategyTest {
         verifyNoInteractions(httpClient, ingestion);
     }
 
-    @Test
-    void shouldRejectUnsupportedSynchronizationMode() {
-        var exception = assertThrows(
-                IllegalArgumentException.class,
-                () -> configuration.manufacturingOrderSynchronization(
-                        httpClient,
-                        ingestion,
-                        incremental,
-                        "unsupported"
+    private ManufacturingProperties properties(
+            ManufacturingProperties.SynchronizationMode mode
+    ) {
+        return new ManufacturingProperties(
+                URI.create("http://127.0.0.1:8081"),
+                2000,
+                5000,
+                new ManufacturingProperties.Synchronization(
+                        mode,
+                        "manufacturer-a",
+                        50
                 )
         );
-
-        assertTrue(
-                exception.getMessage().contains(
-                        "Unsupported manufacturing synchronization mode"
-                )
-        );
-
-        verifyNoInteractions(httpClient, ingestion, incremental);
     }
 }

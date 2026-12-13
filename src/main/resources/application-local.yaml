@@ -12,3 +12,12 @@ spring:
 
 server:
   address: 127.0.0.1
+
+factorypulse:
+  quality:
+    enabled: true
+
+    datasource:
+      jdbc-url: jdbc:postgresql://127.0.0.1:5434/quality_source
+      username: quality_reader
+      password: ${QUALITY_READER_PASSWORD}

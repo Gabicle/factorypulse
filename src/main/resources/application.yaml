@@ -17,3 +17,19 @@ factorypulse:
       enabled: ${MANUFACTURING_SYNC_ENABLED:false}
       initial-delay-ms: 5000
       fixed-delay-ms: 30000
+
+  quality:
+    enabled: false
+
+    datasource:
+      pool-name: quality-source-pool
+      maximum-pool-size: 3
+      minimum-idle: 0
+      connection-timeout: 3000
+      validation-timeout: 1000
+      initialization-fail-timeout: -1
+      read-only: true
+
+      data-source-properties:
+        "[connectTimeout]": 3
+        "[socketTimeout]": 5

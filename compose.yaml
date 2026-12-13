@@ -15,5 +15,24 @@ services:
       timeout: 3s
       retries: 5
 
+  quality-postgres:
+    image: postgres:17
+    ports:
+      - "127.0.0.1:5434:5432"
+    environment:
+      POSTGRES_DB: quality_source
+      POSTGRES_USER: quality_admin
+      POSTGRES_PASSWORD: ${QUALITY_ADMIN_PASSWORD}
+      QUALITY_READER_PASSWORD: ${QUALITY_READER_PASSWORD}
+    volumes:
+      - quality-data:/var/lib/postgresql/data
+      - ./simulator/quality/01-init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U quality_admin -d quality_source"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
 volumes:
   postgres-data:
+  quality-data:

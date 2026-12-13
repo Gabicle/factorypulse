@@ -1,6 +1,6 @@
 # FactoryPulse performance engineering
 
-The functional reference is commit `2e65f19`. Its clean Java 21 regression
+The functional reference is commit `a8af29d`. Its clean Java 21 regression
 passed 484 tests. Keep results from different commits, fixture sizes, runtime
 flags, and measurement modes in separate directories. Preserve the raw JMH JSON,
 application samples, JFR recordings, GC logs, and query plans outside Git.
@@ -89,8 +89,7 @@ docker compose -f observability/compose.yaml up -d
 The example targets `host.docker.internal:8080`. Set the scrape target in
 `observability/prometheus.yml` to the address reachable from the Prometheus
 container in your environment. Keep the management endpoint within the local
-development network. Prometheus runs on loopback port 9090 and Grafana on port
-3000. The provisioned FactoryPulse dashboard graphs HTTP rate and latency, GC
+development network. Prometheus runs on loopback port 9090 and Grafana on port 3000. The provisioned FactoryPulse dashboard graphs HTTP rate and latency, GC
 and allocation, heap, CPU, Kafka lag and database connections.
 
 CI uses Java 21 and Docker-backed integration tests on GitHub Actions. It also
@@ -107,14 +106,19 @@ Docker desktop and host scheduling variability.
 
 ### Before and after risk contention
 
-| Form | Orders | Median before / after (ms) | p95 before / after (ms) | p99 before / after (ms) | Allocation before / after (bytes/op) |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| Isolated components | 100 | 1.143 / 0.158 | 3.207 / 0.328 | 11.286 / 0.607 | 270,193 / 216,556 |
-| Isolated components | 300 | 7.983 / 0.389 | 32.178 / 0.891 | 65.200 / 1.398 | 814,244 / 652,670 |
-| Shared components | 100 | 8.180 / 0.131 | 18.784 / 0.300 | 30.296 / 0.532 | 3,832,052 / 210,737 |
-| Shared components | 300 | 142.082 / 0.379 | 293.732 / 0.909 | 348.258 / 1.575 | 69,572,168 / 622,400 |
+| Form                | Orders | Median before / after (ms) | p95 before / after (ms) | p99 before / after (ms) | Allocation before / after (bytes/op) |
+| ------------------- | -----: | -------------------------: | ----------------------: | ----------------------: | -----------------------------------: |
+| Isolated components |    100 |              1.143 / 0.158 |           3.207 / 0.328 |          11.286 / 0.607 |                    270,193 / 216,556 |
+| Isolated components |    300 |              7.983 / 0.389 |          32.178 / 0.891 |          65.200 / 1.398 |                    814,244 / 652,670 |
+| Shared components   |    100 |              8.180 / 0.131 |          18.784 / 0.300 |          30.296 / 0.532 |                  3,832,052 / 210,737 |
+| Shared components   |    300 |            142.082 / 0.379 |         293.732 / 0.909 |         348.258 / 1.575 |                 69,572,168 / 622,400 |
 
-The before runs used the engine at 2e65f19. The after runs used the same fixture and harness with the engine from 5708ed0.
+The before runs used the engine at a8af29d. The after runs used the same fixture and harness with the engine from 2271530.
+
+The repository history was rewritten before publication to protect
+commit email privacy. The original benchmark revisions `2e65f19`
+and `5708ed0` correspond to `a8af29d` and `2271530`, respectively.
+The original benchmark measurements are unchanged.
 
 The original contention check repeatedly scanned planned demand and summed
 it for each candidate deadline and each affected order. In the baseline
@@ -142,13 +146,13 @@ planning computation and excludes SQL, serialization and HTTP.
 
 ### Database experiments
 
-| Workload | Median (ms) | Minimum / maximum (ms) |
-| --- | ---: | ---: |
-| 200 individual inserts and commit | 129.116 | 125.531 / 142.088 |
-| 200 batched inserts and commit | 5.138 | 4.790 / 7.197 |
-| 50 component lookups, no index | 652.241 | 581.312 / 724.972 |
-| 50 component lookups, indexed | 45.089 | 43.695 / 45.609 |
-| 50 indexed lookups, two workers | 34.830 | 29.668 / 40.872 |
+| Workload                          | Median (ms) | Minimum / maximum (ms) |
+| --------------------------------- | ----------: | ---------------------: |
+| 200 individual inserts and commit |     129.116 |      125.531 / 142.088 |
+| 200 batched inserts and commit    |       5.138 |          4.790 / 7.197 |
+| 50 component lookups, no index    |     652.241 |      581.312 / 724.972 |
+| 50 component lookups, indexed     |      45.089 |        43.695 / 45.609 |
+| 50 indexed lookups, two workers   |      34.830 |        29.668 / 40.872 |
 
 The indexed lookup used a bitmap heap scan with 12 shared buffer hits. The
 unindexed equivalent used a sequential scan with 576 hits. The isolated plan
@@ -170,15 +174,15 @@ figures are the highest sampled GC heap summary, including pre-GC summaries.
 CPU is mean JVM user plus system load over the sampled host capacity. Pause
 percentiles use completed GC log events from the full fork, including warm-up.
 
-| Metric | Baseline | Updated |
-| --- | ---: | ---: |
-| Mean JVM CPU | 28.7% | 25.9% |
+| Metric               |  Baseline |   Updated |
+| -------------------- | --------: | --------: |
+| Mean JVM CPU         |     28.7% |     25.9% |
 | Maximum sampled heap | 191.7 MiB | 276.0 MiB |
-| Completed GC pauses | 34 | 52 |
-| p95 GC pause | 8.651 ms | 10.341 ms |
-| Maximum GC pause | 9.274 ms | 12.416 ms |
-| Monitor-enter events | 1 | 0 |
-| Thread-park events | 17 | 14 |
+| Completed GC pauses  |        34 |        52 |
+| p95 GC pause         |  8.651 ms | 10.341 ms |
+| Maximum GC pause     |  9.274 ms | 12.416 ms |
+| Monitor-enter events |         1 |         0 |
+| Thread-park events   |        17 |        14 |
 
 The historical profiles used the default ergonomic heap sizing, so these
 pause and sampled-heap figures cannot establish a controlled comparison with
@@ -197,12 +201,12 @@ purchase orders, with seed 42. Each trial applied 10 MES revisions, refreshed
 size was 100. The outbox relay was disabled for timing. Assessment writes
 and associated outbox inserts stayed in the measured request.
 
-| MES mode | Kafka partitions / consumers | MES median / p95 (ms) | Risk median / p95 (ms) | Supplier median / p95 (ms) | Supplier events/s at median |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| Full | 3 / 1 | 2,424.8 / 2,978.2 | 2,592.9 / 3,316.7 | 9,920.6 / 14,710.1 | 20.16 |
-| Incremental | 3 / 1 | 133.1 / 325.5 | 2,303.3 / 3,201.7 | 12,461.0 / 12,730.9 | 16.05 |
-| Incremental | 6 / 1 | 137.5 / 240.8 | 3,026.5 / 5,247.5 | 9,692.1 / 11,902.7 | 20.64 |
-| Incremental | 6 / 2 | 133.1 / 152.2 | 1,828.7 / 2,866.2 | 7,824.8 / 9,825.9 | 25.56 |
+| MES mode    | Kafka partitions / consumers | MES median / p95 (ms) | Risk median / p95 (ms) | Supplier median / p95 (ms) | Supplier events/s at median |
+| ----------- | ---------------------------: | --------------------: | ---------------------: | -------------------------: | --------------------------: |
+| Full        |                        3 / 1 |     2,424.8 / 2,978.2 |      2,592.9 / 3,316.7 |         9,920.6 / 14,710.1 |                       20.16 |
+| Incremental |                        3 / 1 |         133.1 / 325.5 |      2,303.3 / 3,201.7 |        12,461.0 / 12,730.9 |                       16.05 |
+| Incremental |                        6 / 1 |         137.5 / 240.8 |      3,026.5 / 5,247.5 |         9,692.1 / 11,902.7 |                       20.64 |
+| Incremental |                        6 / 2 |         133.1 / 152.2 |      1,828.7 / 2,866.2 |          7,824.8 / 9,825.9 |                       25.56 |
 
 Each row has four measured trials following two warm-ups. The nearest-rank
 p95 is the maximum of those four trials and should be treated as descriptive.
@@ -256,11 +260,11 @@ interval of 25. Each production snapshot was counted by streaming its lines.
 Other output feeds scale with the configured distinct products and components.
 
 | Verified order rows | Generation time (s) | All fixture bytes |
-| ---: | ---: | ---: |
-| 10,000 | 0.420 | 2,512,075 |
-| 100,000 | 1.705 | 20,618,847 |
-| 1,000,000 | 17.930 | 202,586,549 |
-| 10,000,000 | 164.122 | 2,031,263,551 |
+| ------------------: | ------------------: | ----------------: |
+|              10,000 |               0.420 |         2,512,075 |
+|             100,000 |               1.705 |        20,618,847 |
+|           1,000,000 |              17.930 |       202,586,549 |
+|          10,000,000 |             164.122 |     2,031,263,551 |
 
 These are fixture-generation runs. The largest timed application run used
 1,000 orders. Million-order application saturation was left outside this

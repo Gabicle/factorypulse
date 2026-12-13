@@ -1,0 +1,99 @@
+{
+  "os": "Windows 10 Pro build 19045",
+  "cpu": "Intel Core i7-6500U (2 physical cores, 4 logical processors)",
+  "host_ram_gib": 15.8,
+  "docker_engine": "29.9.3",
+  "docker_cpus": 4,
+  "docker_ram_gib": 7.7,
+  "postgres": "17.12",
+  "kafka": "4.2.2",
+  "maven": "3.10.2",
+  "application_heap": [
+    "-Xms256m",
+    "-Xmx768m"
+  ],
+  "timing_revisions": {
+    "before": "2e65f19",
+    "after": "5708ed0"
+  },
+  "jmh": {
+    "before": {
+      "jmh": "1.37",
+      "jdk": "21.0.13.1",
+      "vm": "OpenJDK 64-Bit Server VM",
+      "timing_flags": [
+        "-Xms256m",
+        "-Xmx512m"
+      ]
+    },
+    "after": {
+      "jmh": "1.37",
+      "jdk": "21.0.13.1",
+      "vm": "OpenJDK 64-Bit Server VM",
+      "timing_flags": [
+        "-Xms256m",
+        "-Xmx512m"
+      ]
+    }
+  },
+  "revision_note": "Application metadata reports HEAD at collection time. These runs used the working-tree performance implementation later committed in 5708ed0 and 51d93b9.",
+  "heap_note": "Historical JFR flags did not match timing. Matched-heap audit runs verify flags and recorded effective heap, with no replacement timing claims.",
+  "heap_audit": {
+    "timing_initial_mib": 256,
+    "timing_max_mib": 512,
+    "verified_profile_initial_mib": 256,
+    "verified_profile_max_mib": 512
+  },
+  "application_cases": {
+    "full-3x1-repeat": {
+      "mode": "full",
+      "records": 200,
+      "delta": 10,
+      "seed": 42,
+      "partitions": 3,
+      "concurrency": 1,
+      "warmups": 2,
+      "trials": 4
+    },
+    "inc-3x1": {
+      "mode": "incremental",
+      "records": 200,
+      "delta": 10,
+      "seed": 42,
+      "partitions": 3,
+      "concurrency": 1,
+      "warmups": 2,
+      "trials": 4
+    },
+    "inc-6x1": {
+      "mode": "incremental",
+      "records": 200,
+      "delta": 10,
+      "seed": 42,
+      "partitions": 6,
+      "concurrency": 1,
+      "warmups": 2,
+      "trials": 4
+    },
+    "inc-6x2": {
+      "mode": "incremental",
+      "records": 200,
+      "delta": 10,
+      "seed": 42,
+      "partitions": 6,
+      "concurrency": 2,
+      "warmups": 2,
+      "trials": 4
+    },
+    "diagnostic-1000": {
+      "mode": "incremental",
+      "records": 1000,
+      "delta": 10,
+      "seed": 42,
+      "partitions": 3,
+      "concurrency": 1,
+      "warmups": 1,
+      "trials": 2
+    }
+  }
+}

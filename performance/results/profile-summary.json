@@ -1,0 +1,56 @@
+{
+  "before-historical": {
+    "jfr_event_counts": [
+      "jdk.ObjectAllocationSample               4367         66698",
+      "jdk.ExecutionSample                       403          4531",
+      "jdk.GCPhasePause                           32           744",
+      "jdk.ThreadPark                             17           640",
+      "jdk.CPULoad                                13           251",
+      "jdk.SocketRead                              2            84",
+      "jdk.JavaMonitorEnter                        1            22"
+    ],
+    "gc": {
+      "pause_count": 34,
+      "max_ms": 9.274
+    }
+  },
+  "after-historical": {
+    "jfr_event_counts": [
+      "jdk.ObjectAllocationSample               4450         68228",
+      "jdk.ExecutionSample                       416          4673",
+      "jdk.GCPhasePause                           50          1167",
+      "jdk.ThreadPark                             14           525",
+      "jdk.CPULoad                                11           212",
+      "jdk.SocketRead                              2            84",
+      "jdk.JavaMonitorEnter                        0             0"
+    ],
+    "gc": {
+      "pause_count": 52,
+      "max_ms": 12.416
+    }
+  },
+  "application-1000": {
+    "jfr_event_counts": [
+      "jdk.SocketRead                           2862         97387",
+      "jdk.ThreadPark                           2859        114620",
+      "jdk.ObjectAllocationSample               1154         17916",
+      "jdk.ExecutionSample                       208          2423",
+      "jdk.CPULoad                               206          4112",
+      "jdk.GCPhasePause                           12           304",
+      "jdk.JavaMonitorEnter                        1            24"
+    ],
+    "gc": {
+      "pause_count": 13,
+      "max_ms": 31.735
+    },
+    "postgres": {
+      "blks_hit": 198211,
+      "blks_read": 424,
+      "deadlocks": 0,
+      "temp_bytes": 0,
+      "numbackends": 11,
+      "xact_commit": 7319,
+      "xact_rollback": 0
+    }
+  }
+}

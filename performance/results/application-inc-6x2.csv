@@ -1,0 +1,5 @@
+"trial","mode","partitions","concurrency","ingestion_ms","ingestion_applied","risk_ms","assessed","supplier_ms","supplier_committed"
+"1","incremental","6","2","152.1951","10","1936.4233","200","8077.8822","200"
+"2","incremental","6","2","147.2882","10","2866.1924","200","7571.6784","200"
+"3","incremental","6","2","108.7821","10","1720.9836","200","5737.6757","200"
+"4","incremental","6","2","118.8954","10","1522.1614","200","9825.9213","200"

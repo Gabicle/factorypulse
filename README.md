@@ -241,14 +241,18 @@ enabled, supplier revisions and other source changes are picked up on the next
 refresh. The default interval is 30 seconds.
 
 - Assessments cover planned orders. They use ERP available stock after reserved
-  and rejected stock are deducted. Quality observations do not change ERP stock.
+  and rejected stock are deducted. Each material includes its recorded quality
+  observations for planner context, without deducting those quantities again.
 - A supplier estimate overrides the ERP delivery date only for the matching
   purchase order and supplier. Open and partially received purchases contribute
   their remaining units only when the expected date falls from today through
   the order start date, inclusive. Overdue outstanding receipts are flagged.
 - Individual shortages are blocked. Orders relying on timely receipts or
   competing with other orders for shared material are at risk. Missing BOM or
-  inventory data is surfaced explicitly. A proven shortage takes precedence.
+  inventory data is surfaced explicitly. A missing inventory snapshot produces
+  `null` for availability and shortage. Zero availability from a known
+  inventory snapshot can prove a shortage. Any proven shortage takes precedence
+  in the order status.
 - Assessments are ordered by planned start date and priority. The assessment
   flags competition for planner review and leaves allocation decisions to the planner.
 
@@ -272,7 +276,15 @@ Set the planned start at least two days ahead so that the ERP delivery date has 
 keep the output outside Git. Every `--invalid-every` record contains an
 intentional source error. The supplier feed also includes duplicate, stale and
 conflicting events. The manifest records the inputs needed to reproduce the
-dataset.
+dataset. Use `--products` and `--components` to share material demand, set
+`--bom-size` for multi-component bills, and set `--start-span` for consecutive
+planned start dates. Orders cycle through low, normal and high priority.
+Invalid intervals apply independently to the production and component feeds.
+
+```powershell
+python .\simulator\generate_factorypulse_data.py "$env:TEMP/factorypulse-shared" --count 30 --products 4 --components 5 --bom-size 3 --start-span 4 --invalid-every 5
+python -B -m unittest discover -s simulator -p 'test_generate_factorypulse_data.py'
+```
 
 1. Start the manufacturing simulator with the generated `production-orders.json`
    and use the app's full synchronization endpoint.
@@ -309,6 +321,30 @@ Get-Content "$env:TEMP/factorypulse-demo/supplier-events.tsv" |
    With this dataset, valid orders have enough incoming supply at first. The
    newest supplier update places alternating valid receipts on or after the order
    start date. Later receipts leave a two-unit shortage.
+7. Replay the same supplier file after consumption has caught up. Refresh risk
+   again and verify that the inbox and outbox counts have not increased for
+   those events. Permanently malformed messages can appear again on the DLT.
+
+### Verified walkthrough
+
+A fresh Compose project used separate loopback ports and volumes. With six
+generated records and an invalid interval of three, MES, inventory and
+procurement each applied four records and rejected two. Quality rejected two
+generated rows and ingested four valid generated inspections alongside the
+three bundled examples. All four valid orders initially depended on incoming
+supply. Supplier events moved two to blocked and left the other two at risk.
+
+Kafka delivered six alerts with distinct event IDs. Replaying the supplier
+file advanced the consumer through all source records without adding an inbox
+entry or another risk alert. The isolated services were stopped and their
+volumes were retained.
+
+Use a separate Compose project and distinct host ports for a walkthrough
+beside an existing development stack. Run the initial assessment before
+publishing supplier messages when checking delay propagation. An existing
+database created from commits which skipped V6 requires a migration history
+review before running this version. The walkthrough applied V1 through V10
+on a fresh database.
 
 ## Remaining phase
 

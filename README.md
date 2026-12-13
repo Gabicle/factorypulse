@@ -6,7 +6,7 @@ FactoryPulse observes upstream systems; it is not an order-entry, ERP or resourc
 
 ## Current status
 
-The manufacturing production-order integration is implemented. Inventory, procurement, quality and bill-of-materials domain models exist, but their complete persistence and ingestion workflows and the production-risk assessment engine are still planned.
+FactoryPulse ingests production orders, ERP inventory and procurement, quality observations, and supplier delivery estimates. It persists bills of materials, refreshes production risk assessments, and publishes changed assessments through a transactional outbox.
 
 ### Implemented
 
@@ -25,7 +25,7 @@ The manufacturing production-order integration is implemented. Inventory, procur
 - Jackson 3
 - PostgreSQL 17 and Flyway
 - Maven Wrapper, JUnit 5, Mockito and Testcontainers
-- Docker Compose for the local database
+- Apache Kafka and Docker Compose for local services
 
 ## Architecture
 
@@ -197,12 +197,120 @@ With Docker running:
 
 Unit tests exercise domain invariants, mapping, decoding, batching, configuration and synchronization behaviour. Integration tests use PostgreSQL 17 via Testcontainers and Flyway, not the local Compose database. They cover conditional writes, concurrency, checkpoint compare-and-set, rejection persistence and replay/recovery. Network tests use local HTTP servers with dynamically assigned ports.
 
-## Roadmap
+## Supplier delivery events
 
-- Inventory snapshot persistence and ingestion from operational data.
-- Procurement and quality data integration.
-- Production-readiness assessment and material shortage/conflict reporting for planners.
-- Reliable event publication using Kafka and a transactional outbox.
-- Metrics, observability, JVM performance measurement, load testing and CI.
+The Kafka listener is opt-in. Start the development broker with
+`docker compose up -d kafka`, then enable the listener when starting the local app.
 
-The risk engine, additional source integrations, distributed synchronization and rejection-resolution APIs are not implemented yet.
+```powershell
+$env:FACTORYPULSE_PROCUREMENT_SUPPLIER_KAFKA_ENABLED = "true"
+$env:SPRING_KAFKA_BOOTSTRAP_SERVERS = "127.0.0.1:9092"
+$env:FACTORYPULSE_RISK_KAFKA_ENABLED = "true"
+$env:FACTORYPULSE_RISK_REFRESH_ENABLED = "true"
+.\mvnw.cmd spring-boot:run "-Dspring-boot.run.profiles=local"
+```
+
+The app declares `supplier.delivery-events` and `supplier.delivery-events.DLT` with
+three partitions each. Development Compose uses a single broker with plaintext
+listeners. Publish JSON keyed by the canonical purchase order ID. The event
+requires `event_id`, `event_type` (`DELIVERY_DATE_UPDATED`), `purchase_order_id`,
+`supplier_id`, `supplier_revision`, `expected_delivery_date`, and `occurred_at`.
+
+The listener acknowledges records individually after the PostgreSQL transaction
+returns. Malformed and conflicting event identities go to the DLT. Processing
+failures get three retries with exponential backoff. Successful DLT publication
+is required before recovery advances the source offset. Equal supplier revisions
+with different business content are audited as a conflict in the inbox. Redelivery
+of an already committed event preserves its original outcome.
+
+Inspect the dead-letter topic before replay. Keep the same event ID for a
+transport redelivery. A corrected event needs a new event ID if the original
+already identified a different payload. Publish corrected messages individually to
+the source topic using the purchase order key. Keep DLT access restricted since it
+contains original messages and diagnostic metadata.
+
+## Bills of materials and production risks
+
+Use `PUT /api/production/bills-of-materials/{productId}` with an array of
+`{"componentId":"BR-208","quantityPerProduct":2}` records. The request replaces
+the complete bill atomically. Use GET on the same path to read it.
+
+Use `POST /api/production/risks/refresh` to calculate and persist assessments.
+`GET /api/production/risks` reads the persisted results. With scheduled refresh
+enabled, supplier revisions and other source changes are picked up on the next
+refresh. The default interval is 30 seconds.
+
+- Assessments cover planned orders. They use ERP available stock after reserved
+  and rejected stock are deducted. Quality observations do not change ERP stock.
+- A supplier estimate overrides the ERP delivery date only for the matching
+  purchase order and supplier. Open and partially received purchases contribute
+  their remaining units only when the expected date falls from today through
+  the order start date, inclusive. Overdue outstanding receipts are flagged.
+- Individual shortages are blocked. Orders relying on timely receipts or
+  competing with other orders for shared material are at risk. Missing BOM or
+  inventory data is surfaced explicitly. A proven shortage takes precedence.
+- Assessments are ordered by planned start date and priority. The assessment
+  flags competition for planner review and leaves allocation decisions to the planner.
+
+Changed assessments and their alert records are written in one PostgreSQL
+transaction. The optional relay publishes to `production.risk-alerts` using the
+production order ID as the Kafka key. It marks an event published only after
+Kafka acknowledges it. A failure between acknowledgement and the database
+commit can publish the same event again. Consumers should deduplicate using
+the stable `eventId` in the message.
+
+## Generate reproducible simulator inputs
+
+Python 3 generates a new output directory. Set `--start` to a future planned
+start date for the inventory and receipt demonstration.
+
+```powershell
+python .\simulator\generate_factorypulse_data.py "$env:TEMP/factorypulse-demo" --count 50 --seed 42 --invalid-every 25 --start 2027-01-15
+```
+
+Set the planned start at least two days ahead so that the ERP delivery date has not passed. The files are streamed to disk. Select `--count` for the volume you need and
+keep the output outside Git. Every `--invalid-every` record contains an
+intentional source error. The supplier feed also includes duplicate, stale and
+conflicting events. The manifest records the inputs needed to reproduce the
+dataset.
+
+1. Start the manufacturing simulator with the generated `production-orders.json`
+   and use the app's full synchronization endpoint.
+2. POST the generated CSV files to `/api/inventory/import` and
+   `/api/procurement/import` with content type `text/csv`.
+3. PUT the lines from `bills-of-materials.jsonl` using each record's product ID.
+4. Apply `quality.sql` as the administrator of the local quality simulator DB,
+   then POST `/api/quality/synchronize`.
+
+```powershell
+$demo = "$env:TEMP/factorypulse-demo"
+$api = "http://127.0.0.1:8080"
+Invoke-RestMethod -Method Post "$api/api/manufacturing/synchronize"
+Invoke-RestMethod -Method Post "$api/api/inventory/import" -ContentType "text/csv" -InFile "$demo/inventory.csv"
+Invoke-RestMethod -Method Post "$api/api/procurement/import" -ContentType "text/csv" -InFile "$demo/purchase-orders.csv"
+Get-Content "$demo/bills-of-materials.jsonl" | ForEach-Object {
+    $bill = $_ | ConvertFrom-Json
+    $lines = ConvertTo-Json -InputObject $bill.lines -Compress
+    Invoke-RestMethod -Method Put "$api/api/production/bills-of-materials/$($bill.productId)" -ContentType "application/json" -Body $lines
+}
+Get-Content "$demo/quality.sql" | docker compose exec -T quality-postgres psql -v ON_ERROR_STOP=1 -U quality_admin -d quality_source
+Invoke-RestMethod -Method Post "$api/api/quality/synchronize"
+```
+
+5. With the app running and the supplier topics created, publish
+   `supplier-events.tsv` through the development broker.
+
+```powershell
+Get-Content "$env:TEMP/factorypulse-demo/supplier-events.tsv" |
+  docker compose exec -T kafka /opt/kafka/bin/kafka-console-producer.sh --bootstrap-server kafka:19092 --topic supplier.delivery-events --property parse.key=true
+```
+
+6. Refresh production risk and verify the resulting assessments and alert events.
+   With this dataset, valid orders have enough incoming supply at first. The
+   newest supplier update places alternating valid receipts on or after the order
+   start date. Later receipts leave a two-unit shortage.
+
+## Remaining phase
+
+JVM performance measurement, profiling, benchmarking and tuning are reserved for
+the next phase.

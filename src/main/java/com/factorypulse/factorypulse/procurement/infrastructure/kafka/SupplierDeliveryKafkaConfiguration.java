@@ -1,11 +1,16 @@
 package com.factorypulse.factorypulse.procurement.infrastructure.kafka;
 
+import com.factorypulse.factorypulse.procurement.application.SupplierDeliveryEventProcessingResult.DuplicateEvent;
 import com.factorypulse.factorypulse.procurement.application.SupplierDeliveryEventProcessingResult.EventIdConflict;
+import com.factorypulse.factorypulse.procurement.application.SupplierDeliveryEventProcessingResult.Processed;
+import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.Timer;
 import com.factorypulse.factorypulse.procurement.application.SupplierDeliveryEventProcessor;
 import com.factorypulse.factorypulse.procurement.domain.SupplierDeliveryEvent;
 import org.apache.kafka.clients.admin.NewTopic;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.apache.kafka.common.TopicPartition;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -29,13 +34,13 @@ class SupplierDeliveryKafkaConfiguration {
     private final SupplierDeliveryEventDecoder decoder = new SupplierDeliveryEventDecoder();
 
     @Bean
-    NewTopic supplierDeliveryTopic() {
-        return TopicBuilder.name(TOPIC).partitions(3).replicas(1).build();
+    NewTopic supplierDeliveryTopic(@Value("${factorypulse.procurement.supplier-kafka.partitions:3}") int partitions) {
+        return TopicBuilder.name(TOPIC).partitions(partitions).replicas(1).build();
     }
 
     @Bean
-    NewTopic supplierDeliveryDeadLetterTopic() {
-        return TopicBuilder.name(DEAD_LETTER_TOPIC).partitions(3).replicas(1).build();
+    NewTopic supplierDeliveryDeadLetterTopic(@Value("${factorypulse.procurement.supplier-kafka.partitions:3}") int partitions) {
+        return TopicBuilder.name(DEAD_LETTER_TOPIC).partitions(partitions).replicas(1).build();
     }
 
     @Bean
@@ -64,33 +69,49 @@ class SupplierDeliveryKafkaConfiguration {
     }
 
     @Bean
-    SupplierDeliveryListener supplierDeliveryListener(SupplierDeliveryEventProcessor processor) {
-        return new SupplierDeliveryListener(decoder, processor);
+    SupplierDeliveryListener supplierDeliveryListener(SupplierDeliveryEventProcessor processor, MeterRegistry metrics) {
+        return new SupplierDeliveryListener(decoder, processor, metrics);
     }
 
     static class SupplierDeliveryListener {
 
         private final SupplierDeliveryEventDecoder decoder;
         private final SupplierDeliveryEventProcessor processor;
+        private final MeterRegistry metrics;
 
-        SupplierDeliveryListener(SupplierDeliveryEventDecoder decoder, SupplierDeliveryEventProcessor processor) {
+        SupplierDeliveryListener(SupplierDeliveryEventDecoder decoder, SupplierDeliveryEventProcessor processor,
+                                 MeterRegistry metrics) {
             this.decoder = decoder;
             this.processor = processor;
+            this.metrics = metrics;
         }
 
         @KafkaListener(topics = TOPIC, containerFactory = "supplierDeliveryKafkaListenerFactory", groupId = "factorypulse-supplier",
+                concurrency = "${factorypulse.procurement.supplier-kafka.concurrency:1}",
                 properties = {"enable.auto.commit=false", "auto.offset.reset=earliest",
                         "key.deserializer=org.apache.kafka.common.serialization.StringDeserializer",
                         "value.deserializer=org.apache.kafka.common.serialization.StringDeserializer"})
         public void receive(ConsumerRecord<String, String> record) {
-            SupplierDeliveryEvent event;
+            var sample = Timer.start(metrics);
+            String outcome = "error";
             try {
-                event = decoder.decode(record.key(), record.value());
-            } catch (IllegalArgumentException exception) {
-                throw new RejectedSupplierEventException("Invalid supplier event", exception);
-            }
-            if (processor.process(event) instanceof EventIdConflict conflict) {
-                throw new RejectedSupplierEventException("Supplier event ID reused: " + conflict.eventId(), null);
+                SupplierDeliveryEvent event;
+                try {
+                    event = decoder.decode(record.key(), record.value());
+                } catch (IllegalArgumentException exception) {
+                    outcome = "invalid";
+                    throw new RejectedSupplierEventException("Invalid supplier event", exception);
+                }
+                switch (processor.process(event)) {
+                    case EventIdConflict conflict -> {
+                        outcome = "event_id_conflict";
+                        throw new RejectedSupplierEventException("Supplier event ID reused: " + conflict.eventId(), null);
+                    }
+                    case DuplicateEvent ignored -> outcome = "duplicate_event";
+                    case Processed processed -> outcome = processed.outcome().name().toLowerCase(java.util.Locale.ROOT);
+                }
+            } finally {
+                sample.stop(metrics.timer("factorypulse.supplier.processing", "outcome", outcome));
             }
         }
     }

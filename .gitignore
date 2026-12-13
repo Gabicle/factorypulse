@@ -33,3 +33,32 @@ build/
 .vscode/
 
 .env
+
+# Local credentials and private notes
+.env.*
+!.env.example
+/FactoryPulse-Continuity.md
+/HELP.md
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+**/.aws/
+**/.ssh/
+
+# Generated input and performance artifacts
+/generated/
+/datasets/
+/performance/artifacts/
+**/factorypulse-demo*/
+**/factorypulse-shared*/
+**/factorypulse-data*/
+**/fp-million*/
+*.jfr
+*.hprof
+gc.log*
+*.log
+*.zip
+__pycache__/
+*.pyc

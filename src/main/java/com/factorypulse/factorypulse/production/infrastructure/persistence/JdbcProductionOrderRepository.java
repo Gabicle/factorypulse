@@ -12,7 +12,10 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.time.LocalDate;
+import java.util.List;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.Objects;
@@ -21,6 +24,18 @@ import java.util.Optional;
 @Repository
 public class JdbcProductionOrderRepository
         implements ProductionOrderRepository {
+
+    private static final String SELECT_COLUMNS = """
+                SELECT id,
+                       product_id,
+                       quantity,
+                       planned_start_date,
+                       priority,
+                       status,
+                       source_version,
+                       source_updated_at
+                FROM production_orders
+                """;
 
     private final JdbcClient jdbcClient;
 
@@ -32,31 +47,30 @@ public class JdbcProductionOrderRepository
     public Optional<ProductionOrder> findById(ProductionOrderId id) {
         Objects.requireNonNull(id, "id must not be null");
 
-        return jdbcClient.sql("""
-                SELECT id,
-                       product_id,
-                       quantity,
-                       planned_start_date,
-                       priority,
-                       status,
-                       source_version,
-                       source_updated_at
-                FROM production_orders
-                WHERE id = :id
-                """)
+        return jdbcClient.sql(SELECT_COLUMNS + " WHERE id = :id")
                 .param("id", id.value())
-                .query((rs, rowNum) -> new ProductionOrder(
-                        new ProductionOrderId(rs.getString("id")),
-                        new ProductId(rs.getString("product_id")),
-                        rs.getInt("quantity"),
-                        rs.getObject("planned_start_date", LocalDate.class),
-                        Priority.valueOf(rs.getString("priority")),
-                        ProductionOrderStatus.valueOf(rs.getString("status")),
-                        rs.getLong("source_version"),
-                        rs.getObject("source_updated_at", OffsetDateTime.class)
-                                .toInstant()
-                ))
+                .query((row, index) -> mapRow(row))
                 .optional();
+    }
+
+    @Override
+    public List<ProductionOrder> findPlanned() {
+        return jdbcClient.sql(SELECT_COLUMNS + " WHERE status = 'PLANNED'")
+                .query((row, index) -> mapRow(row))
+                .list();
+    }
+
+    private ProductionOrder mapRow(ResultSet row) throws SQLException {
+        return new ProductionOrder(
+                new ProductionOrderId(row.getString("id")),
+                new ProductId(row.getString("product_id")),
+                row.getInt("quantity"),
+                row.getObject("planned_start_date", LocalDate.class),
+                Priority.valueOf(row.getString("priority")),
+                ProductionOrderStatus.valueOf(row.getString("status")),
+                row.getLong("source_version"),
+                row.getObject("source_updated_at", OffsetDateTime.class).toInstant()
+        );
     }
 
     @Override

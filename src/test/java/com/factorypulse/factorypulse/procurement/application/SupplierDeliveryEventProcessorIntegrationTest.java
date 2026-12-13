@@ -18,6 +18,10 @@ import org.springframework.test.context.ActiveProfiles;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.UUID;
+import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 
 import static com.factorypulse.factorypulse.procurement.application.SupplierDeliveryEventProcessingResult.*;
 import static com.factorypulse.factorypulse.procurement.application.port.SupplierDeliveryWriteOutcome.*;
@@ -255,6 +259,70 @@ class SupplierDeliveryEventProcessorIntegrationTest {
         assertInboxOutcome(event, APPLIED);
 
         assertEquals(event.estimate(), storedEstimate());
+    }
+
+    @Test
+    void shouldRegisterConcurrentRedeliveriesOnlyOnce() throws Exception {
+        var event = event(1L, DELIVERY_DATE);
+        var results = processConcurrently(event, event);
+
+        assertTrue(results.contains(new Processed(APPLIED)));
+        assertTrue(results.contains(new DuplicateEvent(APPLIED)));
+        assertInboxOutcome(event, APPLIED);
+        assertEquals(event.estimate(), storedEstimate());
+    }
+
+    @Test
+    void shouldPreserveTheWinningPayloadWhenConcurrentEventsReuseAnId() throws Exception {
+        var first = event(1L, DELIVERY_DATE);
+        var second = new SupplierDeliveryEvent(first.eventId(),
+                event(2L, DELIVERY_DATE.plusDays(7)).estimate());
+        var results = processConcurrently(first, second);
+
+        assertTrue(results.contains(new EventIdConflict(first.eventId())));
+        assertTrue(results.contains(new Processed(APPLIED)));
+        var winner = results.getFirst().equals(new Processed(APPLIED)) ? first : second;
+        assertInboxOutcome(winner, APPLIED);
+        assertEquals(winner.estimate(), storedEstimate());
+    }
+
+    @Test
+    void shouldPreserveTheNewestConcurrentRevision() throws Exception {
+        var older = event(1L, DELIVERY_DATE);
+        var newer = event(2L, DELIVERY_DATE.plusDays(7));
+        var results = processConcurrently(older, newer);
+
+        assertEquals(new Processed(APPLIED), results.getLast());
+        var olderResult = assertInstanceOf(Processed.class, results.getFirst());
+        assertTrue(olderResult.outcome() == APPLIED || olderResult.outcome() == STALE);
+        assertInboxOutcome(older, olderResult.outcome());
+        assertInboxOutcome(newer, APPLIED);
+        assertEquals(newer.estimate(), storedEstimate());
+    }
+
+    private List<SupplierDeliveryEventProcessingResult> processConcurrently(
+            SupplierDeliveryEvent first,
+            SupplierDeliveryEvent second
+    ) throws Exception {
+        var ready = new CountDownLatch(2);
+        var start = new CountDownLatch(1);
+        var executor = Executors.newFixedThreadPool(2);
+        try {
+            var tasks = List.of(first, second).stream()
+                    .map(event -> executor.submit(() -> {
+                        ready.countDown();
+                        assertTrue(start.await(10, TimeUnit.SECONDS));
+                        return processor.process(event);
+                    }))
+                    .toList();
+            assertTrue(ready.await(10, TimeUnit.SECONDS));
+            start.countDown();
+            return List.of(tasks.getFirst().get(15, TimeUnit.SECONDS),
+                    tasks.getLast().get(15, TimeUnit.SECONDS));
+        } finally {
+            executor.shutdownNow();
+            assertTrue(executor.awaitTermination(15, TimeUnit.SECONDS));
+        }
     }
 
     private void assertInboxOutcome(

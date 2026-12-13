@@ -15,14 +15,22 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '21'
+          java-version: "21"
           cache: maven
+
       - uses: actions/setup-python@v5
         with:
-          python-version: '3.13'
-      - run: bash ./mvnw -B clean test
+          python-version: "3.13"
+
+      - name: Run Java tests
+        env:
+          MVNW_VERBOSE: "true"
+        run: bash ./mvnw -B clean test
+
       - run: python -B -m unittest discover -s simulator -p 'test_generate_factorypulse_data.py'
+
       - run: bash ./mvnw -B -Pjmh test-compile

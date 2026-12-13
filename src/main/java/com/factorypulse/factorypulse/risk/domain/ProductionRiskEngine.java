@@ -27,6 +27,7 @@ public final class ProductionRiskEngine {
             Map<ComponentId, InventorySnapshot> inventory,
             List<PurchaseOrder> purchases,
             List<SupplierDeliveryEstimate> estimates,
+            Map<ComponentId, List<ProductionRiskAssessment.QualityObservation>> quality,
             LocalDate today
     ) {
         var supplierDates = estimates.stream().collect(Collectors.toMap(
@@ -58,7 +59,8 @@ public final class ProductionRiskEngine {
                 var arrivals = receipts.getOrDefault(component, List.of());
                 var incoming = receiptsBy(arrivals, today, order.order().plannedStartDate());
                 var supply = incoming.add(BigInteger.valueOf(available == null ? 0L : available));
-                long shortage = BigInteger.valueOf(required).subtract(supply).max(BigInteger.ZERO).longValueExact();
+                Long shortage = available == null ? null
+                        : BigInteger.valueOf(required).subtract(supply).max(BigInteger.ZERO).longValueExact();
                 boolean competing = available != null && demand.stream()
                         .filter(other -> !other.order().plannedStartDate().isBefore(order.order().plannedStartDate()))
                         .filter(other -> other.requirements().containsKey(component))
@@ -66,10 +68,11 @@ public final class ProductionRiskEngine {
                                 available, arrivals, today));
                 materials.add(new ProductionRiskAssessment.Material(component, required, available,
                         incoming.min(BigInteger.valueOf(Long.MAX_VALUE)).longValueExact(), shortage, competing,
-                        arrivals.stream().anyMatch(receipt -> receipt.date().isBefore(today))));
+                        arrivals.stream().anyMatch(receipt -> receipt.date().isBefore(today)),
+                        quality.getOrDefault(component, List.of())));
             }
             var status = ON_TRACK;
-            if (materials.stream().anyMatch(material -> material.available() != null && material.shortage() > 0)) {
+            if (materials.stream().anyMatch(material -> material.shortage() != null && material.shortage() > 0)) {
                 status = BLOCKED;
             } else if (materials.isEmpty() || materials.stream().anyMatch(material -> material.available() == null)) {
                 status = INSUFFICIENT_DATA;

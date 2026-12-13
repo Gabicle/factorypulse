@@ -3,6 +3,7 @@ package com.factorypulse.factorypulse.risk.domain;
 import com.factorypulse.factorypulse.production.domain.ProductionOrderId;
 import com.factorypulse.factorypulse.shared.domain.ComponentId;
 
+import java.time.Instant;
 import java.util.List;
 
 public record ProductionRiskAssessment(ProductionOrderId orderId, Status status, List<Material> materials) {
@@ -16,7 +17,13 @@ public record ProductionRiskAssessment(ProductionOrderId orderId, Status status,
     }
 
     public record Material(ComponentId componentId, long required, Long available,
-                           long expectedByStart, long shortage, boolean competingDemand,
-                           boolean overdueSupply) {
+                           long expectedByStart, Long shortage, boolean competingDemand,
+                           boolean overdueSupply, List<QualityObservation> qualityObservations) {
+        public Material {
+            qualityObservations = List.copyOf(qualityObservations);
+        }
+    }
+
+    public record QualityObservation(String inspectionId, Instant inspectedAt, long inspected, long rejected) {
     }
 }

@@ -9,7 +9,9 @@ import org.junit.jupiter.api.Test;
 
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Random;
 import java.util.Map;
 
 import static com.factorypulse.factorypulse.risk.domain.ProductionRiskAssessment.Status.*;
@@ -138,6 +140,60 @@ class ProductionRiskEngineTest {
         assertEquals(ON_TRACK, assessment.status());
         assertEquals(5L, assessment.materials().getFirst().available());
         assertEquals(List.of(observation), assessment.materials().getFirst().qualityObservations());
+    }
+
+    @Test
+    void reportsEarlyCompetitionEvenWhenALaterReceiptResolvesIt() {
+        var early = order("A", 5, TODAY, Priority.LOW);
+        var another = order("B", 5, TODAY, Priority.HIGH);
+        var later = order("C", 5, TODAY.plusDays(1), Priority.NORMAL);
+        var receipts = List.of(purchase("early", 2, 0, TODAY, PurchaseOrderStatus.OPEN),
+                purchase("late", 8, 0, TODAY.plusDays(1), PurchaseOrderStatus.OPEN));
+        var result = assess(List.of(later, early, another), stock(5), receipts, List.of());
+
+        assertEquals(List.of(another.id(), early.id(), later.id()),
+                result.stream().map(ProductionRiskAssessment::orderId).toList());
+        assertTrue(result.get(0).materials().getFirst().competingDemand());
+        assertTrue(result.get(1).materials().getFirst().competingDemand());
+        assertFalse(result.get(2).materials().getFirst().competingDemand());
+        result.forEach(assessment -> assertEquals(0L, assessment.materials().getFirst().shortage()));
+    }
+
+    @Test
+    void matchesDirectDeadlineComparisonAcrossDeterministicScenarios() {
+        var random = new Random(151L);
+        for (int scenario = 0; scenario < 60; scenario++) {
+            var orders = new ArrayList<ProductionOrder>();
+            var purchases = new ArrayList<PurchaseOrder>();
+            long stock = random.nextInt(50);
+            for (int index = 0; index < 12; index++) {
+                orders.add(order("O-" + index, random.nextInt(8) + 1,
+                        TODAY.plusDays(random.nextInt(5)), Priority.NORMAL));
+                purchases.add(purchase("P-" + index, random.nextInt(8) + 1, 0,
+                        TODAY.plusDays(random.nextInt(8) - 1), PurchaseOrderStatus.OPEN));
+            }
+            var assessments = assess(orders, stock(stock), purchases, List.of());
+            for (var assessment : assessments) {
+                var due = orders.stream().filter(order -> order.id().equals(assessment.orderId()))
+                        .findFirst().orElseThrow().plannedStartDate();
+                boolean expected = false;
+                for (var cutoff : orders) {
+                    var date = cutoff.plannedStartDate();
+                    if (date.isBefore(due)) {
+                        continue;
+                    }
+                    var dueOrders = orders.stream().filter(order -> !order.plannedStartDate().isAfter(date)).toList();
+                    long quantity = dueOrders.stream().mapToLong(ProductionOrder::quantity).sum();
+                    long incoming = purchases.stream().filter(purchase ->
+                                    !purchase.expectedDeliveryDate().isBefore(TODAY)
+                                            && !purchase.expectedDeliveryDate().isAfter(date))
+                            .mapToLong(PurchaseOrder::expectedRemainingQuantity).sum();
+                    expected |= dueOrders.size() >= 2 && quantity > stock + incoming;
+                }
+                assertEquals(expected, assessment.materials().getFirst().competingDemand(),
+                        "Scenario " + scenario + ", order " + assessment.orderId().value());
+            }
+        }
     }
 
     private List<ProductionRiskAssessment> assess(List<ProductionOrder> orders, InventorySnapshot inventory,

@@ -12,6 +12,9 @@ import java.math.BigInteger;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
+import java.util.NavigableMap;
+import java.util.TreeMap;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -48,6 +51,7 @@ public final class ProductionRiskEngine {
                         : Map.of()))
                 .toList();
 
+        var lastContention = lastContentionDates(demand, inventory, receipts, today);
         List<ProductionRiskAssessment> assessments = new ArrayList<>();
         for (var order : demand) {
             var materials = new ArrayList<ProductionRiskAssessment.Material>();
@@ -61,11 +65,9 @@ public final class ProductionRiskEngine {
                 var supply = incoming.add(BigInteger.valueOf(available == null ? 0L : available));
                 Long shortage = available == null ? null
                         : BigInteger.valueOf(required).subtract(supply).max(BigInteger.ZERO).longValueExact();
-                boolean competing = available != null && demand.stream()
-                        .filter(other -> !other.order().plannedStartDate().isBefore(order.order().plannedStartDate()))
-                        .filter(other -> other.requirements().containsKey(component))
-                        .anyMatch(other -> competingDemand(demand, component, other.order().plannedStartDate(),
-                                available, arrivals, today));
+                var contentionDate = lastContention.get(component);
+                boolean competing = contentionDate != null
+                        && !order.order().plannedStartDate().isAfter(contentionDate);
                 materials.add(new ProductionRiskAssessment.Material(component, required, available,
                         incoming.min(BigInteger.valueOf(Long.MAX_VALUE)).longValueExact(), shortage, competing,
                         arrivals.stream().anyMatch(receipt -> receipt.date().isBefore(today)),
@@ -85,24 +87,52 @@ public final class ProductionRiskEngine {
         return List.copyOf(assessments);
     }
 
-    private boolean competingDemand(List<Demand> demand, ComponentId component, LocalDate deadline,
-                                    long stock, List<Receipt> receipts, LocalDate today) {
-        var relevant = demand.stream()
-                .filter(order -> !order.order().plannedStartDate().isAfter(deadline))
-                .filter(order -> order.requirements().containsKey(component))
-                .toList();
-        if (relevant.size() < 2) {
-            return false;
+    private Map<ComponentId, LocalDate> lastContentionDates(
+            List<Demand> demand,
+            Map<ComponentId, InventorySnapshot> inventory,
+            Map<ComponentId, List<Receipt>> receipts,
+            LocalDate today
+    ) {
+        Map<ComponentId, NavigableMap<LocalDate, DailyDemand>> demandByComponent = new HashMap<>();
+        for (var order : demand) {
+            for (var requirement : order.requirements().entrySet()) {
+                if (inventory.containsKey(requirement.getKey())) {
+                    demandByComponent.computeIfAbsent(requirement.getKey(), ignored -> new TreeMap<>())
+                            .merge(order.order().plannedStartDate(),
+                                    new DailyDemand(BigInteger.valueOf(requirement.getValue()), 1),
+                                    DailyDemand::plus);
+                }
+            }
         }
-        var required = relevant.stream().map(order -> BigInteger.valueOf(order.requirements().get(component)))
-                .reduce(BigInteger.ZERO, BigInteger::add);
-        return required.compareTo(receiptsBy(receipts, today, deadline).add(BigInteger.valueOf(stock))) > 0;
+
+        // Every order due on or before a contested deadline shares that contention.
+        Map<ComponentId, LocalDate> dates = new HashMap<>();
+        for (var component : demandByComponent.entrySet()) {
+            var id = component.getKey();
+            var stock = BigInteger.valueOf(inventory.get(id).availableQuantity());
+            var arrivals = receipts.getOrDefault(id, List.of());
+            var cumulative = new DailyDemand(BigInteger.ZERO, 0);
+            for (var day : component.getValue().entrySet()) {
+                cumulative = cumulative.plus(day.getValue());
+                if (cumulative.orders() >= 2
+                        && cumulative.units().compareTo(stock.add(receiptsBy(arrivals, today, day.getKey()))) > 0) {
+                    dates.put(id, day.getKey());
+                }
+            }
+        }
+        return dates;
     }
 
     private BigInteger receiptsBy(List<Receipt> receipts, LocalDate today, LocalDate deadline) {
         return receipts.stream().filter(receipt -> !receipt.date().isBefore(today) && !receipt.date().isAfter(deadline))
                 .map(receipt -> BigInteger.valueOf(receipt.quantity()))
                 .reduce(BigInteger.ZERO, BigInteger::add);
+    }
+
+    private record DailyDemand(BigInteger units, int orders) {
+        DailyDemand plus(DailyDemand other) {
+            return new DailyDemand(units.add(other.units), orders + other.orders);
+        }
     }
 
     private record Demand(ProductionOrder order, Map<ComponentId, Long> requirements) {

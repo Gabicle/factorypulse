@@ -163,8 +163,14 @@
       "title": "Active and pending database connections",
       "targets": [
         {
-          "expr": "hikaricp_connections_active or hikaricp_connections_pending",
+          "expr": "hikaricp_connections_active",
+          "legendFormat": "{{pool}} active",
           "refId": "A"
+        },
+        {
+          "expr": "hikaricp_connections_pending",
+          "legendFormat": "{{pool}} pending",
+          "refId": "B"
         }
       ]
     },

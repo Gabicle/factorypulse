@@ -36,6 +36,35 @@ $qualityPort = New-LoopbackPort
 $brokerPort = New-LoopbackPort
 $appPort = New-LoopbackPort
 $simulatorPort = New-LoopbackPort
+# Capture process settings before configuring the isolated services.
+$originalEnvironment = @{}
+foreach ($name in @(
+    'POSTGRES_DB',
+    'POSTGRES_USER',
+    'POSTGRES_PASSWORD',
+    'QUALITY_ADMIN_PASSWORD',
+    'QUALITY_READER_PASSWORD',
+    'SPRING_DATASOURCE_URL',
+    'SPRING_DATASOURCE_USERNAME',
+    'SPRING_DATASOURCE_PASSWORD',
+    'FACTORYPULSE_QUALITY_DATASOURCE_JDBCURL',
+    'FACTORYPULSE_QUALITY_DATASOURCE_PASSWORD',
+    'FACTORYPULSE_MANUFACTURING_BASE_URL',
+    'FACTORYPULSE_PROCUREMENT_SUPPLIER_KAFKA_ENABLED',
+    'SPRING_KAFKA_BOOTSTRAP_SERVERS',
+    'SERVER_PORT',
+    'FACTORYPULSE_PROCUREMENT_SUPPLIER_KAFKA_PARTITIONS',
+    'FACTORYPULSE_PROCUREMENT_SUPPLIER_KAFKA_CONCURRENCY',
+    'MANUFACTURING_SYNC_MODE',
+    'MANUFACTURING_PAGE_SIZE',
+    'MANUFACTURING_SYNC_ENABLED',
+    'MANUFACTURING_SOURCE_KEY',
+    'FACTORYPULSE_RISK_REFRESH_ENABLED',
+    'FACTORYPULSE_RISK_KAFKA_ENABLED'
+)) {
+    $originalEnvironment[$name] = [Environment]::GetEnvironmentVariable($name, 'Process')
+}
+try {
 $env:POSTGRES_DB = 'factorypulse'
 $env:POSTGRES_USER = 'factorypulse'
 $env:POSTGRES_PASSWORD = [guid]::NewGuid().ToString('N')
@@ -239,4 +268,13 @@ FROM (
     if ($app -and !$app.HasExited) { Stop-Process -Id $app.Id }
     if ($sim -and !$sim.HasExited) { Stop-Process -Id $sim.Id }
     Invoke-DemoCompose stop
+}
+} finally {
+    foreach ($entry in $originalEnvironment.GetEnumerator()) {
+        if ($null -eq $entry.Value) {
+            Remove-Item -LiteralPath "Env:$($entry.Key)" -ErrorAction SilentlyContinue
+        } else {
+            [Environment]::SetEnvironmentVariable($entry.Key, $entry.Value, 'Process')
+        }
+    }
 }

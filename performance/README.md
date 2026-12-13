@@ -24,7 +24,9 @@ Application runs use a 256 MiB initial heap and a 768 MiB maximum heap.
 Timing runs have two forks per case, three two-second warm-up iterations per
 fork, then four two-second measurement iterations. JMH records sampled
 latency percentiles and allocation using its GC profiler. The separate profile
-run collects JFR and GC logs for the shared 300-order case. Use the profile
+run collects JFR and GC logs for the shared 300-order case. Both modes use
+`-Xms256m -Xmx512m`. The launcher verifies these flags in the JMH results.
+Use the profile
 for stack, allocation, and pause analysis, since recording can affect timing.
 In JDK Mission Control, start with Method Profiling, Memory, Threads and Garbage
 Collections. The launcher also writes JFR summary and selected events as JSON.
@@ -60,7 +62,9 @@ version, conflict, and idempotency rules.
 
 Each run provisions a fresh Compose project using distinct loopback ports,
 random local database credentials, and new volumes. It stops only the services
-it created and retains the volumes. Use a new output directory for each run.
+it created and retains the volumes. The launcher restores the caller process
+environment on success and failure, including whether each variable was set.
+Use a new output directory for each run.
 The fixture is preloaded before the timed trials. Every trial applies an equal
 MES delta and checks the result, refreshes the same number of risk assessments,
 and waits for the supplier inbox to commit the sent events. Samples are
@@ -155,9 +159,13 @@ uses inserts into a synthetic fixture. Applying it to version-aware upserts
 would need to preserve per-record outcomes and failure isolation. No
 production write strategy was changed based on this experiment.
 
-### JFR and GC observations
+### Historical JFR and GC observations
 
-Separate runs of the shared 300-order case captured these JVM samples. Heap
+Separate runs of the shared 300-order case captured these JVM samples.
+The historical profiling option replaced the appended JVM arguments from the
+benchmark annotation and dropped its explicit heap settings. Treat these
+observations as diagnostics. Both original timing runs used
+`-Xms256m -Xmx512m`. Heap
 figures are the highest sampled GC heap summary, including pre-GC summaries.
 CPU is mean JVM user plus system load over the sampled host capacity. Pause
 percentiles use completed GC log events from the full fork, including warm-up.
@@ -172,11 +180,14 @@ percentiles use completed GC log events from the full fork, including warm-up.
 | Monitor-enter events | 1 | 0 |
 | Thread-park events | 17 | 14 |
 
-The updated JVM completed more work per second and accumulated more garbage
-per unit of wall time during this saturation run. The higher sampled heap
-and pause count are trade-offs of that measurement regime. Per-operation
-allocation fell sharply and G1 flags were held constant. These results do
-not establish a collector or heap-size change.
+The historical profiles used the default ergonomic heap sizing, so these
+pause and sampled-heap figures cannot establish a controlled comparison with
+the fixed-heap timing runs. The timing allocation measurements remain
+comparable. The audit repeated short timing and profiling checks on both
+engines in the shared 300-order case. All four JMH result files recorded
+`-Xms256m -Xmx512m`. Both new recordings contained `jdk.GCHeapConfiguration`
+events with 256 MiB initial/minimum and 512 MiB maximum heap. These short
+checks verify configuration and leave the published timing results intact.
 
 ### Application workload
 
@@ -277,3 +288,26 @@ readiness window expired during Grafana's initial database migrations.
 The same isolated instance completed startup and passed on restart.
 The CI workflow is configured and its build commands passed locally. No
 hosted GitHub Actions run was triggered.
+
+### Final audit corrections
+
+The Grafana connection pool panel uses two independent queries,
+`hikaricp_connections_active` and `hikaricp_connections_pending`. Both retain
+the pool label, so active series cannot hide pending series.
+
+A live audit ran the actual Java application and PostgreSQL on a dedicated
+internal Docker network with no published ports. Prometheus could reach the
+application through that network. Only Prometheus and Grafana had published
+ports, both bound to loopback. Direct Prometheus queries and queries through
+Grafana's data source both returned `up{job="factorypulse"} = 1`, three JVM
+heap series, and a live HTTP request counter. The audit services were
+stopped afterwards and their data volumes were retained.
+
+The integration launcher restored both pre-existing and originally absent
+environment variables after a successful three-order run and an injected
+setup failure. The matched-heap audit, evidence archive metadata, and the
+live scrape evidence are kept outside Git. The review ZIP contains original
+JMH timing JSON, JDBC and application sample CSVs, query plans, environment
+metadata, concise JFR/GC summaries, and the live scrape verification. It
+contains no full recordings, generated datasets, credentials, or
+connection strings.

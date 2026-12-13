@@ -33,6 +33,7 @@ try {
         os = [Environment]::OSVersion.VersionString
         logicalProcessors = [Environment]::ProcessorCount
         profile = [bool]$Profile
+        forkHeap = @('-Xms256m', '-Xmx512m')
         startedUtc = [DateTime]::UtcNow.ToString('o')
     }
     $metadata | ConvertTo-Json | Set-Content -LiteralPath "$destination/environment.json"
@@ -42,13 +43,21 @@ try {
     $cp = "$root/target/classes;$root/target/test-classes;$((Get-Content -Raw -LiteralPath "$destination/classpath.txt").Trim())"
     $arguments = @('ProductionRiskBenchmark', '-rf', 'json', '-rff', 'risk.json', '-prof', 'gc')
     if ($Profile) {
-        $jvmOptions = '-XX:StartFlightRecording=settings=profile,filename=risk.jfr,dumponexit=true -Xlog:gc*:file=gc.log:time,level,tags'
+        $jvmOptions = '-Xms256m -Xmx512m -XX:StartFlightRecording=settings=profile,filename=risk.jfr,dumponexit=true -Xlog:gc*:file=gc.log:time,level,tags'
         $arguments += @('-p', 'demandShape=shared', '-p', 'orderCount=300', '-f', '1', '-jvmArgsAppend', $jvmOptions)
     }
     Push-Location $destination
     try {
         & java -cp $cp org.openjdk.jmh.Main @arguments
         if ($LASTEXITCODE) { throw 'JMH failed' }
+        $results = Get-Content -Raw -LiteralPath risk.json | ConvertFrom-Json
+        if (!$results.Count) { throw 'JMH did not produce any results' }
+        foreach ($result in $results) {
+            $heap = @($result.jvmArgs | Where-Object { $_ -match '^-Xm[sx]' })
+            if (($heap -join ' ') -ne ($metadata.forkHeap -join ' ')) {
+                throw "Unexpected JMH fork heap for $($result.benchmark)"
+            }
+        }
         if ($Profile) {
             & jfr summary risk.jfr | Set-Content -LiteralPath jfr-summary.txt
             if ($LASTEXITCODE) { throw 'JFR summary failed' }

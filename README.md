@@ -29,25 +29,32 @@ FactoryPulse ingests production orders, ERP inventory and procurement, quality o
 
 ## Architecture
 
-```text
-Manufacturing system / simulator
-          |
-          | HTTP (snapshot or change feed)
-          v
-HTTP client -> JSON decoder -> DTO mapper -> domain snapshot
-                                                |
-                                                v
-                                       Repository port
-                                                |
-                                                v
-                                     PostgreSQL (JDBC)
-
-Incremental sync also records rejected records and advances a durable
-checkpoint after processing a page. Manual and scheduled triggers use
-the same synchronization facade.
+```mermaid
+flowchart LR
+    MES["MES snapshot and change feed"] --> Sync["Manufacturing synchronization"]
+    ERP["ERP inventory and procurement CSV"] --> Import["CSV adapters"]
+    Quality["Source quality PostgreSQL"] --> QualityImport["Quality ingestion"]
+    KafkaSupplier["Kafka supplier delivery topic"] --> Supplier["Supplier listener and transactional inbox"]
+    Supplier -.-> DeadLetter["Supplier dead-letter topic"]
+    Sync --> Database["FactoryPulse PostgreSQL"]
+    Import --> Database
+    QualityImport --> Database
+    Supplier --> Database
+    Database --> Risk["Production risk assessment"]
+    Risk -->|"Assessment and alert in one transaction"| Database
+    Database --> Relay["Transactional outbox relay"]
+    Relay --> KafkaAlerts["Kafka production risk topic"]
+    AppMetrics["Application Micrometer metrics"] --> Export["Actuator Prometheus endpoint"]
+    Export --> Prometheus
+    Prometheus --> Grafana
 ```
 
-The backend is organized as a modular monolith under `com.factorypulse.factorypulse`:
+Manufacturing synchronization decodes and validates each source record before
+applying it through the version-aware repository. Incremental synchronization
+persists rejected records and advances its checkpoint after processing a page.
+Manual and scheduled triggers use the same synchronization facade.
+
+The backend is organized as a modular monolith under `com.factorypulse.factorypulse`.
 
 ```text
 production/
@@ -59,8 +66,9 @@ production/
     scheduling/            Scheduled trigger
     web/                   Local manual trigger
 inventory/domain/          Inventory model
-procurement/domain/        Purchase order model
-quality/domain/            Quality inspection model
+procurement/               Purchase orders, supplier estimates, inbox and Kafka adapter
+quality/                   Quality inspection ingestion and persistence
+risk/                      Risk engine, assessments, scheduling and outbox
 shared/                    Shared identifiers, ingestion contracts and persistence
 ```
 
@@ -346,7 +354,11 @@ database created from commits which skipped V6 requires a migration history
 review before running this version. The walkthrough applied V1 through V10
 on a fresh database.
 
-## Remaining phase
+## Performance engineering and observability
 
-JVM performance measurement, profiling, benchmarking and tuning are reserved for
-the next phase.
+The [performance guide](performance/README.md) contains reproducible benchmark
+commands, workload parameters, before-and-after JMH results, JFR and GC
+findings, isolated PostgreSQL comparisons, and the limits of the measurements.
+It also explains how to enable Actuator metrics and provision Prometheus and
+Grafana. GitHub Actions verifies the Java tests, Python fixture tests, and JMH
+compilation.
